@@ -231,7 +231,7 @@ const PhotoButton = ({ icon, text, onPress }: PhotoButtonProps) => (
         accessibilityLabel={`${text} photo`}
         className="min-h-[44px] flex-row items-center gap-2 rounded-xl border border-zinc-300 px-3 active:bg-zinc-100 dark:border-zinc-600 dark:active:bg-zinc-700"
     >
-        <Icon icon={icon} className="text-sky-700 dark:text-sky-400" />
+        <Icon icon={icon} className="text-green-700 dark:text-green-400" />
         <Text className="text-sm font-semibold">{text}</Text>
     </Pressable>
 );

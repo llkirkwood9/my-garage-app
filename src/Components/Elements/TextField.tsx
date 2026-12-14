@@ -84,7 +84,7 @@ const TextField = ({
                 accessibilityLabel={label}
                 className={cx(
                     "min-h-[48px] w-full rounded-xl border border-zinc-300 bg-white px-3 text-base text-zinc-900",
-                    "focus:border-sky-600 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-sky-500",
+                    "focus:border-green-600 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-green-500",
                     disabled && "opacity-60"
                 )}
             />

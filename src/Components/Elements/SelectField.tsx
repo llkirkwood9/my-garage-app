@@ -83,7 +83,7 @@ function SelectField<T extends string | number | null>({
                                     className={cx(
                                         "min-h-[52px] flex-row items-center gap-3 rounded-xl px-3",
                                         active
-                                            ? "bg-sky-50 dark:bg-sky-950/50"
+                                            ? "bg-green-50 dark:bg-green-950/50"
                                             : "active:bg-zinc-100 dark:active:bg-zinc-700"
                                     )}
                                 >
@@ -92,7 +92,7 @@ function SelectField<T extends string | number | null>({
                                             className={cx(
                                                 "text-base",
                                                 active
-                                                    ? "font-semibold text-sky-800 dark:text-sky-200"
+                                                    ? "font-semibold text-green-800 dark:text-green-200"
                                                     : "text-zinc-800 dark:text-zinc-100"
                                             )}
                                         >
@@ -107,7 +107,7 @@ function SelectField<T extends string | number | null>({
                                     {active && (
                                         <Icon
                                             icon="fa-solid fa-check"
-                                            className="text-sky-700 dark:text-sky-300"
+                                            className="text-green-700 dark:text-green-300"
                                         />
                                     )}
                                 </Pressable>

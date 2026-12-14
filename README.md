@@ -55,6 +55,8 @@ src/Context/     settings
 Schema changes go at the end of `MIGRATIONS` in `src/Lib/Database.ts`; never edit a shipped one.
 Photos are stored by file name only, because iOS moves the app folder on update.
 
-## Not included yet
+## Icon and colours
 
-App icon and splash images (add them under `assets/images` and reference them in `app.json`).
+The icon, Android adaptive layers and splash image are drawn by `scripts/make_icons.py`
+(`python scripts/make_icons.py assets/images`, needs Pillow). The accent colour is Tailwind green
+(`green-700`, `green-600` in dark mode); sky blue is kept only for informational toasts and badges.

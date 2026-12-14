@@ -110,8 +110,8 @@ const AddTile = ({ icon, text, onPress, disabled }: TileProps) => (
             disabled && "opacity-50"
         )}
     >
-        <Icon icon={icon} className="text-xl text-sky-700 dark:text-sky-400" />
-        <Text className="text-xs font-semibold text-sky-700 dark:text-sky-400">{text}</Text>
+        <Icon icon={icon} className="text-xl text-green-700 dark:text-green-400" />
+        <Text className="text-xs font-semibold text-green-700 dark:text-green-400">{text}</Text>
     </Pressable>
 );
 

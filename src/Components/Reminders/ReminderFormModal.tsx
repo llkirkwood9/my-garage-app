@@ -120,9 +120,9 @@ const ReminderFormModal = ({ reminder, vehicles, unit, onSave, onDelete, onClose
                                 onPress={() => applyPreset(preset)}
                                 accessibilityRole="button"
                                 accessibilityLabel={`Start from ${preset.title}`}
-                                className="min-h-[40px] justify-center rounded-full border border-sky-600 px-3 active:bg-sky-50 dark:border-sky-500 dark:active:bg-sky-950"
+                                className="min-h-[40px] justify-center rounded-full border border-green-600 px-3 active:bg-green-50 dark:border-green-500 dark:active:bg-green-950"
                             >
-                                <Text className="text-sm font-semibold text-sky-700 dark:text-sky-300">
+                                <Text className="text-sm font-semibold text-green-700 dark:text-green-300">
                                     {preset.title}
                                 </Text>
                             </Pressable>

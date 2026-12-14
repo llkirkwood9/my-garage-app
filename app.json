@@ -4,6 +4,7 @@
     "slug": "my-garage",
     "version": "1.0.0",
     "orientation": "default",
+    "icon": "./assets/images/icon.png",
     "scheme": "mygarage",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -16,7 +17,10 @@
     "android": {
       "package": "com.mygarage.app",
       "adaptiveIcon": {
-        "backgroundColor": "#18181B"
+        "backgroundColor": "#16A34A",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -25,7 +29,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#18181B"
+          "backgroundColor": "#15803D",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 160
         }
       ],
       "expo-sqlite",
@@ -33,7 +39,7 @@
       [
         "expo-notifications",
         {
-          "color": "#0369a1"
+          "color": "#15803D"
         }
       ],
       [

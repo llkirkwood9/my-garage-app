@@ -51,8 +51,8 @@ const Button = ({
             accessibilityState={{ disabled: inactive, busy: loading }}
             className={cx(
                 "min-h-[48px] flex-row items-center justify-center gap-2 rounded-xl px-5 active:opacity-80",
-                // Only use the default blue when the caller gives no colour of its own.
-                !HasBackground(boxClasses) && "bg-sky-700 dark:bg-sky-600",
+                // Only use the default green when the caller gives no colour of its own.
+                !HasBackground(boxClasses) && "bg-green-700 dark:bg-green-600",
                 inactive && "opacity-50",
                 boxClasses
             )}

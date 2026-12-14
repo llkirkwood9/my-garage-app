@@ -6,11 +6,11 @@ type Props = {
 };
 
 /**
- * Inline busy indicator - the system spinner, in the app's sky blue.
+ * Inline busy indicator - the system spinner, in the app's green.
  */
 const Spinner = ({ size = "small" }: Props) => {
     const { isDark } = useTheme();
-    return <ActivityIndicator size={size} color={isDark ? "#38bdf8" : "#0369a1"} />;
+    return <ActivityIndicator size={size} color={isDark ? "#4ade80" : "#15803d"} />;
 };
 
 export default Spinner;
