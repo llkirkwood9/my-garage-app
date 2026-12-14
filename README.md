@@ -1,0 +1,60 @@
+# My Garage
+
+A fully local Expo / React Native app for tracking vehicle maintenance. Everything is kept on the device:
+SQLite for data, the app's document folder for photos. There is no server and no account.
+
+## Features
+
+- **Multiple vehicles**, each with a photo, VIN, plate and odometer.
+- **Maintenance history** with category, date, odometer, cost, shop, notes and receipt photos.
+- **Reminders** due by date, by odometer, or whichever comes first, optionally repeating. Marking one
+  done rolls it forward and can log it as maintenance.
+- **Inspections** from an editable standard checklist, each item Green / Yellow / Red / N/A with
+  notes and photos. Yellow and red items get a follow-up reminder (defaults 30 / 7 days, set in
+  Settings, overridable per item) until marked dealt with or re-checked by a later inspection.
+- **Local notifications**: a heads-up before and on each due date, inspection follow-ups, and an
+  alert when a logged odometer reading reaches a mileage reminder. Tapping one opens the vehicle or
+  inspection.
+- **Printing**: a vehicle's maintenance history, a single record, or an inspection, with or without
+  photos, to a printer (AirPrint / Android print) or as a shareable PDF.
+
+## Running
+
+The app uses native modules (SQLite, notifications, image picker, print), so it needs a
+development build rather than Expo Go:
+
+```powershell
+npm install
+npx eas-cli@latest build --profile development --platform ios
+npx expo start
+```
+
+Or locally on a Mac / with Android Studio: `npx expo run:ios` / `npx expo run:android`.
+
+Before pushing:
+
+```powershell
+npx tsc --noEmit; npx expo lint
+```
+
+## Layout
+
+Follows the app half of the CFS blueprint, with what was `shared/` folded into `src/`:
+
+```
+src/app/         Expo Router route stubs
+src/Pages/       screen markup
+src/Components/  Elements/ (primitives) and per-feature components
+src/Hooks/       one hook per screen (useX.ts) plus app hooks (UseX.ts)
+src/Services/    database reads/writes, one file per table; never throw (CallDb)
+src/Lib/         pure rules, formatting, limits, database, notifications, photos, print
+src/Models/      one type per entity
+src/Context/     settings
+```
+
+Schema changes go at the end of `MIGRATIONS` in `src/Lib/Database.ts`; never edit a shipped one.
+Photos are stored by file name only, because iOS moves the app folder on update.
+
+## Not included yet
+
+App icon and splash images (add them under `assets/images` and reference them in `app.json`).

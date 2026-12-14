@@ -1,0 +1,78 @@
+import { router } from "expo-router";
+import { useState } from "react";
+import { View } from "react-native";
+import VehicleCard from "../Components/Garage/VehicleCard";
+import VehicleFormModal from "../Components/Garage/VehicleFormModal";
+import Button from "../Components/Elements/Button";
+import EmptyState from "../Components/Elements/EmptyState";
+import ListSkeleton from "../Components/Elements/ListSkeleton";
+import Page from "../Components/Elements/Page";
+import PageHeader from "../Components/Elements/PageHeader";
+import { useGarage } from "../Hooks/useGarage";
+import { useRefreshOnFocus } from "../Hooks/UseRefreshOnFocus";
+import { AsHref, Links, Screens } from "../Lib/Screens";
+
+/**
+ * The home tab: every vehicle, with badges for what needs attention.
+ */
+const GaragePage = () => {
+    const { vehicles, loading, refreshing, load, refresh, addVehicle, settings } = useGarage();
+    const [adding, setAdding] = useState<boolean>(false);
+    useRefreshOnFocus(load);
+
+    return (
+        <Page onRefresh={refresh} refreshing={refreshing}>
+            <PageHeader
+                title={Screens.garage.title}
+                subtitle={
+                    vehicles.length
+                        ? `${vehicles.length} vehicle${vehicles.length === 1 ? "" : "s"}`
+                        : undefined
+                }
+                actions={
+                    <Button text="Add" icon="fa-solid fa-plus" onClick={() => setAdding(true)} />
+                }
+            />
+
+            {loading ? (
+                <ListSkeleton rows={3} />
+            ) : vehicles.length === 0 ? (
+                <EmptyState
+                    icon="fa-solid fa-warehouse"
+                    message="Your garage is empty. Add a vehicle to start tracking its maintenance, reminders and inspections."
+                    action={
+                        <Button
+                            text="Add vehicle"
+                            icon="fa-solid fa-plus"
+                            onClick={() => setAdding(true)}
+                        />
+                    }
+                />
+            ) : (
+                <View className="gap-3">
+                    {vehicles.map((vehicle) => (
+                        <VehicleCard
+                            key={vehicle.id}
+                            vehicle={vehicle}
+                            unit={settings.distanceUnit}
+                            onPress={() => router.push(AsHref(Links.vehicle(vehicle.id!)))}
+                        />
+                    ))}
+                </View>
+            )}
+
+            {adding && (
+                <VehicleFormModal
+                    onSave={async (vehicle) => {
+                        const saved = await addVehicle(vehicle);
+                        if (saved) router.push(AsHref(Links.vehicle(saved.id!)));
+                        return saved;
+                    }}
+                    onClose={() => setAdding(false)}
+                />
+            )}
+        </Page>
+    );
+};
+
+export default GaragePage;

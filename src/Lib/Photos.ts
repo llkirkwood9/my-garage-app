@@ -1,0 +1,150 @@
+import { Directory, File, Paths } from "expo-file-system";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import * as ImagePicker from "expo-image-picker";
+import { Linking, Alert } from "react-native";
+import { Toast } from "./Toast";
+
+/** Longest side a kept photo is scaled down to: sharp enough to read a receipt, small to print. */
+const MAX_SIDE = 1600;
+
+/**
+ * The folder photos are kept in. Only the file name is stored in the database, because iOS moves
+ * the app's folder when the app is updated and a stored full path would stop working.
+ * @returns The folder, created if missing.
+ */
+const PhotoFolder = (): Directory => {
+    const folder = new Directory(Paths.document, "Photos");
+    if (!folder.exists) folder.create({ intermediates: true });
+    return folder;
+};
+
+/**
+ * The file on the device for a stored photo name.
+ * @param fileName The name kept in the database.
+ * @returns Its uri.
+ */
+export const PhotoUri = (fileName: string): string => new File(PhotoFolder(), fileName).uri;
+
+/** Where a new photo comes from. */
+export type PhotoSource = "camera" | "library";
+
+/**
+ * Asks for the camera or photo library, explaining where to turn it on when it was refused.
+ * @param source Which one.
+ * @returns True when the app may use it.
+ */
+const EnsurePermission = async (source: PhotoSource): Promise<boolean> => {
+    const result =
+        source === "camera"
+            ? await ImagePicker.requestCameraPermissionsAsync()
+            : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (result.granted) return true;
+    Alert.alert(
+        source === "camera" ? "Camera access is off" : "Photo access is off",
+        "Turn it on for My Garage in Settings to add photos.",
+        [
+            { text: "Not now", style: "cancel" },
+            { text: "Open Settings", onPress: () => Linking.openSettings() },
+        ]
+    );
+    return false;
+};
+
+/**
+ * Scales a picked photo down and keeps a copy in the app's photo folder, so it stays even if it
+ * is deleted from the camera roll.
+ * @param asset The picked photo.
+ * @returns The kept file's name.
+ */
+const KeepPhoto = async (asset: ImagePicker.ImagePickerAsset): Promise<string> => {
+    const context = ImageManipulator.manipulate(asset.uri);
+    const longest = Math.max(asset.width, asset.height);
+    if (longest > MAX_SIDE) {
+        context.resize(asset.width >= asset.height ? { width: MAX_SIDE } : { height: MAX_SIDE });
+    }
+    const image = await context.renderAsync();
+    const saved = await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
+
+    const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const source = new File(saved.uri);
+    source.move(new File(PhotoFolder(), name));
+    return name;
+};
+
+/**
+ * Takes a photo with the camera, or picks some from the library, and keeps them.
+ * @param source Camera or library.
+ * @param limit How many more photos may be added.
+ * @returns The kept files' names; empty when cancelled or refused.
+ */
+export const AddPhotos = async (source: PhotoSource, limit: number): Promise<string[]> => {
+    if (limit <= 0) {
+        Toast.Warning("That's as many photos as one entry can hold.");
+        return [];
+    }
+    if (!(await EnsurePermission(source))) return [];
+
+    try {
+        const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1 };
+        const result =
+            source === "camera"
+                ? await ImagePicker.launchCameraAsync(options)
+                : await ImagePicker.launchImageLibraryAsync({
+                      ...options,
+                      allowsMultipleSelection: true,
+                      selectionLimit: limit,
+                  });
+        if (result.canceled) return [];
+
+        const names: string[] = [];
+        for (const asset of result.assets.slice(0, limit)) names.push(await KeepPhoto(asset));
+        return names;
+    } catch (error) {
+        console.error("Adding a photo failed", error);
+        Toast.Error("The photo couldn't be added. Try again.");
+        return [];
+    }
+};
+
+/**
+ * Deletes kept photos from the device. Missing files are ignored.
+ * @param fileNames The names kept in the database.
+ */
+export const DeletePhotoFiles = (fileNames: string[]): void => {
+    for (const name of fileNames) {
+        try {
+            const file = new File(PhotoFolder(), name);
+            if (file.exists) file.delete();
+        } catch (error) {
+            console.warn("Deleting a photo failed", name, error);
+        }
+    }
+};
+
+/**
+ * Deletes kept photos nothing refers to any more - ones added to an entry that was then never
+ * saved. Run at start-up.
+ * @param inUse Every photo name the database still refers to.
+ */
+export const DeleteUnusedPhotos = (inUse: Set<string>): void => {
+    try {
+        for (const entry of PhotoFolder().list()) {
+            if (entry instanceof File && !inUse.has(entry.name)) entry.delete();
+        }
+    } catch (error) {
+        console.warn("Tidying photos failed", error);
+    }
+};
+
+/**
+ * Reads a kept photo for embedding in a printed page.
+ * @param uri The photo on the device.
+ * @returns A data URI, or null when it can't be read.
+ */
+export const PhotoDataUri = async (uri: string): Promise<string | null> => {
+    try {
+        return `data:image/jpeg;base64,${await new File(uri).base64()}`;
+    } catch {
+        return null;
+    }
+};

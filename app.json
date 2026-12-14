@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "My Garage",
+    "slug": "my-garage",
+    "version": "1.0.0",
+    "orientation": "default",
+    "scheme": "mygarage",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mygarage.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.mygarage.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#18181B"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#18181B"
+        }
+      ],
+      "expo-sqlite",
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "color": "#0369a1"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "My Garage attaches photos of receipts and inspection items from your library.",
+          "cameraPermission": "My Garage uses the camera to photograph receipts and inspection items."
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

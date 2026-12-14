@@ -1,0 +1,211 @@
+import type { Attachment } from "../Models/Attachment";
+import type { Inspection } from "../Models/Inspection";
+import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
+import type { DistanceUnit } from "../Models/Settings";
+import type { Vehicle } from "../Models/Vehicle";
+import { FormatCurrency, FormatDistance, FormatShortDate, Today } from "./Format";
+import { CountStatuses, IsFlagged, STATUS_LOOKS } from "./InspectionRules";
+import { TotalCost } from "./MaintenanceRules";
+import { PhotoDataUri } from "./Photos";
+import { VehicleDescription, VehicleName } from "./VehicleRules";
+
+/**
+ * Printed pages are HTML handed to the system print dialog. Photos are embedded as data, since the
+ * print view can't always read files from the app's own folder.
+ */
+
+/**
+ * Makes text safe to place in HTML.
+ * @param text Any text.
+ * @returns The escaped text, with line breaks kept.
+ */
+const Escape = (text?: string | number | null): string =>
+    String(text ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/\n/g, "<br />");
+
+const STYLES = `
+    @page { margin: 0.5in; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; color: #18181b; font-size: 11pt; margin: 0; }
+    h1 { font-size: 20pt; margin: 0 0 2pt; }
+    h2 { font-size: 13pt; margin: 18pt 0 6pt; border-bottom: 1px solid #d4d4d8; padding-bottom: 3pt; }
+    .muted { color: #71717a; }
+    .small { font-size: 9pt; }
+    .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #18181b; padding-bottom: 6pt; margin-bottom: 10pt; }
+    .facts { display: flex; flex-wrap: wrap; gap: 4pt 18pt; margin: 6pt 0; }
+    .facts div span { color: #71717a; font-size: 9pt; text-transform: uppercase; letter-spacing: 0.04em; display: block; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: 9pt; text-transform: uppercase; color: #52525b; border-bottom: 1px solid #a1a1aa; padding: 4pt; }
+    td { border-bottom: 1px solid #e4e4e7; padding: 5pt 4pt; vertical-align: top; }
+    tr { page-break-inside: avoid; }
+    .num { text-align: right; white-space: nowrap; }
+    .record { page-break-inside: avoid; border: 1px solid #e4e4e7; border-radius: 6pt; padding: 8pt; margin-bottom: 8pt; }
+    .photos { display: flex; flex-wrap: wrap; gap: 6pt; margin-top: 6pt; }
+    .photos img { max-width: 48%; max-height: 3.6in; object-fit: contain; border: 1px solid #e4e4e7; border-radius: 4pt; }
+    .dot { display: inline-block; width: 9pt; height: 9pt; border-radius: 50%; margin-right: 4pt; vertical-align: -1pt; }
+    .pill { display: inline-block; padding: 1pt 6pt; border-radius: 8pt; color: #fff; font-size: 9pt; font-weight: 600; }
+    .summary { display: flex; gap: 14pt; margin: 6pt 0 0; }
+`;
+
+/**
+ * Wraps a body in the page every report shares.
+ * @param title The document's title.
+ * @param body The report.
+ * @returns The page.
+ */
+const Page = (title: string, body: string): string =>
+    `<!doctype html><html><head><meta charset="utf-8" /><title>${Escape(title)}</title><style>${STYLES}</style></head><body>${body}</body></html>`;
+
+/**
+ * The block at the top of every report: the vehicle and what the report is.
+ * @param vehicle The vehicle.
+ * @param heading What the report is.
+ * @param unit Miles or kilometres.
+ * @returns The header HTML.
+ */
+const VehicleHeader = (vehicle: Vehicle, heading: string, unit: DistanceUnit): string => {
+    const facts: [string, string][] = [
+        ["Vehicle", VehicleDescription(vehicle)],
+        ["VIN", vehicle.vin ?? ""],
+        ["Plate", vehicle.licensePlate ?? ""],
+        ["Odometer", FormatDistance(vehicle.odometer, unit)],
+    ];
+    return `
+        <div class="header">
+            <div><h1>${Escape(VehicleName(vehicle))}</h1><div class="muted">${Escape(heading)}</div></div>
+            <div class="muted small">Printed ${Escape(FormatShortDate(Today()))}</div>
+        </div>
+        <div class="facts">${facts
+            .filter(([, value]) => value)
+            .map(([label, value]) => `<div><span>${label}</span>${Escape(value)}</div>`)
+            .join("")}</div>`;
+};
+
+/**
+ * The photos for a record or item, embedded.
+ * @param attachments The photos.
+ * @returns The HTML, or empty when there are none.
+ */
+const Photos = async (attachments?: Attachment[]): Promise<string> => {
+    const images: string[] = [];
+    for (const attachment of attachments ?? []) {
+        const data = attachment.uri ? await PhotoDataUri(attachment.uri) : null;
+        if (data) images.push(`<img src="${data}" />`);
+    }
+    return images.length ? `<div class="photos">${images.join("")}</div>` : "";
+};
+
+/**
+ * A vehicle's maintenance history: a summary table, then each record with its receipts.
+ * @param vehicle The vehicle.
+ * @param records The records to print, with their receipts.
+ * @param unit Miles or kilometres.
+ * @param includePhotos Print the receipts' photos.
+ * @returns The page's HTML.
+ */
+export const MaintenanceReport = async (
+    vehicle: Vehicle,
+    records: MaintenanceRecord[],
+    unit: DistanceUnit,
+    includePhotos: boolean
+): Promise<string> => {
+    const rows = records
+        .map(
+            (r) => `<tr>
+                <td>${Escape(FormatShortDate(r.serviceDate))}</td>
+                <td><strong>${Escape(r.title)}</strong>${r.category ? `<div class="muted small">${Escape(r.category)}</div>` : ""}</td>
+                <td class="num">${Escape(FormatDistance(r.odometer, unit))}</td>
+                <td>${Escape(r.shop)}</td>
+                <td class="num">${Escape(FormatCurrency(r.costCents))}</td>
+            </tr>`
+        )
+        .join("");
+
+    let details = "";
+    for (const record of records) {
+        const photos = includePhotos ? await Photos(record.attachments) : "";
+        const notes = record.notes?.trim()
+            ? `<div style="margin-top:4pt">${Escape(record.notes)}</div>`
+            : "";
+        if (!photos && !notes) continue;
+        details += `<div class="record">
+            <strong>${Escape(record.title)}</strong>
+            <span class="muted"> - ${Escape(FormatShortDate(record.serviceDate))}</span>
+            ${notes}${photos}
+        </div>`;
+    }
+
+    const body = `
+        ${VehicleHeader(vehicle, records.length === 1 ? "Maintenance record" : "Maintenance history", unit)}
+        <table>
+            <thead><tr><th>Date</th><th>Service</th><th class="num">Odometer</th><th>Shop</th><th class="num">Cost</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="5" class="muted">No maintenance recorded.</td></tr>`}</tbody>
+            ${records.length > 1 ? `<tfoot><tr><td colspan="4"><strong>Total</strong></td><td class="num"><strong>${Escape(FormatCurrency(TotalCost(records)))}</strong></td></tr></tfoot>` : ""}
+        </table>
+        ${details ? `<h2>Details${includePhotos ? " &amp; receipts" : ""}</h2>${details}` : ""}`;
+    return Page(`${VehicleName(vehicle)} maintenance`, body);
+};
+
+/**
+ * One inspection: every item with its colour, notes and photos, and the follow-ups due.
+ * @param vehicle The vehicle.
+ * @param inspection The inspection with its items.
+ * @param unit Miles or kilometres.
+ * @param includePhotos Print the items' photos.
+ * @returns The page's HTML.
+ */
+export const InspectionReport = async (
+    vehicle: Vehicle,
+    inspection: Inspection,
+    unit: DistanceUnit,
+    includePhotos: boolean
+): Promise<string> => {
+    const items = inspection.items ?? [];
+    const counts = CountStatuses(items);
+    const summary = (["Green", "Yellow", "Red", "NA"] as const)
+        .map(
+            (status) =>
+                `<div><span class="dot" style="background:${STATUS_LOOKS[status].hex}"></span>${STATUS_LOOKS[status].label}: <strong>${counts[status]}</strong></div>`
+        )
+        .join("");
+
+    let rows = "";
+    for (const item of items) {
+        const look = STATUS_LOOKS[item.status ?? "NA"];
+        const followUp =
+            IsFlagged(item.status) && item.followUpDate
+                ? `<div class="muted small">${item.resolvedAt ? `Resolved ${Escape(FormatShortDate(item.resolvedAt))}` : `Follow up by ${Escape(FormatShortDate(item.followUpDate))}`}</div>`
+                : "";
+        const photos = includePhotos ? await Photos(item.attachments) : "";
+        rows += `<tr>
+            <td style="width:38%"><strong>${Escape(item.name)}</strong></td>
+            <td style="width:14%"><span class="pill" style="background:${look.hex}">${Escape(look.label)}</span></td>
+            <td>${Escape(item.notes)}${followUp}${photos}</td>
+        </tr>`;
+    }
+
+    const facts = [
+        ["Date", FormatShortDate(inspection.inspectionDate)],
+        ["Odometer", FormatDistance(inspection.odometer, unit)],
+        ["Inspected by", inspection.inspector ?? ""],
+    ]
+        .filter(([, value]) => value)
+        .map(([label, value]) => `<div><span>${label}</span>${Escape(value)}</div>`)
+        .join("");
+
+    const body = `
+        ${VehicleHeader(vehicle, "Vehicle inspection", unit)}
+        <div class="facts">${facts}</div>
+        <div class="summary">${summary}</div>
+        ${inspection.notes?.trim() ? `<h2>Notes</h2><div>${Escape(inspection.notes)}</div>` : ""}
+        <h2>Items</h2>
+        <table>
+            <thead><tr><th>Item</th><th>Status</th><th>Notes</th></tr></thead>
+            <tbody>${rows}</tbody>
+        </table>`;
+    return Page(`${VehicleName(vehicle)} inspection ${inspection.inspectionDate}`, body);
+};

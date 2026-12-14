@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useState } from "react";
+import { useSettings } from "../Context/SettingsContext";
+import type { Vehicle, VehicleSummary } from "../Models/Vehicle";
+import { SummarizeVehicles } from "../Lib/ReminderRules";
+import { Toast } from "../Lib/Toast";
+import { GetFollowUps } from "../Services/InspectionServices";
+import { GetReminders } from "../Services/ReminderServices";
+import { AddVehicle, GetVehicles } from "../Services/VehicleServices";
+
+/**
+ * The garage screen: every vehicle with what needs attention.
+ * @returns The vehicles, loading state, and actions.
+ */
+export const useGarage = () => {
+    const settings = useSettings();
+    const [vehicles, setVehicles] = useState<VehicleSummary[]>([]);
+    const [loading, setLoading] = useState<boolean>(true);
+    const [refreshing, setRefreshing] = useState<boolean>(false);
+
+    /**
+     * Reads the vehicles and their reminders.
+     */
+    const load = useCallback(async () => {
+        const [list, reminders, followUps] = await Promise.all([
+            GetVehicles(),
+            GetReminders(),
+            GetFollowUps(),
+        ]);
+        setVehicles(SummarizeVehicles(list, reminders, followUps, settings));
+        setLoading(false);
+    }, [settings]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    /**
+     * Pull to refresh.
+     */
+    const refresh = async () => {
+        setRefreshing(true);
+        await load();
+        setRefreshing(false);
+    };
+
+    /**
+     * Adds a vehicle.
+     * @param vehicle The new vehicle.
+     * @returns The saved vehicle, or null when it wasn't saved.
+     */
+    const addVehicle = async (vehicle: Vehicle): Promise<Vehicle | null> => {
+        const saved = await AddVehicle(vehicle);
+        if (!saved) return null;
+        Toast.Success("Vehicle added.");
+        await load();
+        return saved;
+    };
+
+    return { vehicles, loading, refreshing, load, refresh, addVehicle, settings };
+};
