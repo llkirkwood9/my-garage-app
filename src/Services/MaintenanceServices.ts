@@ -1,6 +1,6 @@
 import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
 import { CallDb, Rejected } from "../Lib/CallDb";
-import { DB, NowStamp } from "../Lib/Database";
+import { DB, NowStamp, RunInTransaction } from "../Lib/Database";
 import { ValidateMaintenance } from "../Lib/MaintenanceRules";
 import { DeletePhotoFiles } from "../Lib/Photos";
 import { DeleteAttachmentsFor, LoadAttachments, SyncAttachments } from "./AttachmentServices";
@@ -116,7 +116,7 @@ export const SaveMaintenance = async (
         const db = DB();
         let id = record.id ?? 0;
         let removed: string[] = [];
-        await db.withExclusiveTransactionAsync(async (txn) => {
+        await RunInTransaction(db, async (txn) => {
             const values = [
                 record.title!.trim(),
                 record.category?.trim() ?? "",
@@ -161,7 +161,7 @@ export const SaveMaintenance = async (
 export const DeleteMaintenance = async (id: number): Promise<boolean> => {
     const files = await CallDb(async () => {
         let removed: string[] = [];
-        await DB().withExclusiveTransactionAsync(async (txn) => {
+        await RunInTransaction(DB(), async (txn) => {
             removed = await DeleteAttachmentsFor(txn, "Maintenance", [id]);
             await txn.runAsync("DELETE FROM MaintenanceRecords WHERE Id = ?", [id]);
         });

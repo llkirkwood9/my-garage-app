@@ -1,6 +1,6 @@
 import type { FollowUp, Inspection, InspectionItem, InspectionStatus } from "../Models/Inspection";
 import { CallDb, Rejected } from "../Lib/CallDb";
-import { DB, NowStamp, Placeholders } from "../Lib/Database";
+import { DB, NowStamp, RunInTransaction, Placeholders } from "../Lib/Database";
 import { Today } from "../Lib/Format";
 import { ValidateInspection, WithFollowUps } from "../Lib/InspectionRules";
 import { DeletePhotoFiles } from "../Lib/Photos";
@@ -154,7 +154,7 @@ export const SaveInspection = async (inspection: Inspection): Promise<Inspection
         const db = DB();
         let id = inspection.id ?? 0;
         let removed: string[] = [];
-        await db.withExclusiveTransactionAsync(async (txn) => {
+        await RunInTransaction(db, async (txn) => {
             const values = [
                 inspection.inspectionDate!,
                 inspection.odometer ?? null,
@@ -264,7 +264,7 @@ export const SetFollowUpResolved = async (itemId: number, resolved: boolean): Pr
 export const DeleteInspection = async (id: number): Promise<boolean> => {
     const files = await CallDb(async () => {
         let removed: string[] = [];
-        await DB().withExclusiveTransactionAsync(async (txn) => {
+        await RunInTransaction(DB(), async (txn) => {
             const items = await txn.getAllAsync<{ Id: number }>(
                 "SELECT Id FROM InspectionItems WHERE InspectionId = ?",
                 [id]

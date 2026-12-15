@@ -1,8 +1,18 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { Linking, Alert } from "react-native";
+import { Linking, Alert, Platform } from "react-native";
 import { Toast } from "./Toast";
+import {
+    DeleteWebPhoto,
+    LoadWebPhotos,
+    SaveWebPhoto,
+    WebPhotoNames,
+    WebPhotoUri,
+} from "./WebPhotoStore";
+
+/** In a browser there is no app folder; photos are kept in IndexedDB (WebPhotoStore). */
+const web = Platform.OS === "web";
 
 /** Longest side a kept photo is scaled down to: sharp enough to read a receipt, small to print. */
 const MAX_SIDE = 1600;
@@ -23,7 +33,8 @@ const PhotoFolder = (): Directory => {
  * @param fileName The name kept in the database.
  * @returns Its uri.
  */
-export const PhotoUri = (fileName: string): string => new File(PhotoFolder(), fileName).uri;
+export const PhotoUri = (fileName: string): string =>
+    web ? WebPhotoUri(fileName) : new File(PhotoFolder(), fileName).uri;
 
 /** Where a new photo comes from. */
 export type PhotoSource = "camera" | "library";
@@ -34,6 +45,8 @@ export type PhotoSource = "camera" | "library";
  * @returns True when the app may use it.
  */
 const EnsurePermission = async (source: PhotoSource): Promise<boolean> => {
+    // The browser asks for itself when its file or camera picker opens.
+    if (web) return true;
     const result =
         source === "camera"
             ? await ImagePicker.requestCameraPermissionsAsync()
@@ -66,6 +79,10 @@ const KeepPhoto = async (asset: ImagePicker.ImagePickerAsset): Promise<string> =
     const saved = await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
 
     const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    if (web) {
+        await SaveWebPhoto(name, await (await fetch(saved.uri)).blob());
+        return name;
+    }
     const source = new File(saved.uri);
     source.move(new File(PhotoFolder(), name));
     return name;
@@ -112,6 +129,12 @@ export const AddPhotos = async (source: PhotoSource, limit: number): Promise<str
  */
 export const DeletePhotoFiles = (fileNames: string[]): void => {
     for (const name of fileNames) {
+        if (web) {
+            DeleteWebPhoto(name).catch((error) =>
+                console.warn("Deleting a photo failed", name, error)
+            );
+            continue;
+        }
         try {
             const file = new File(PhotoFolder(), name);
             if (file.exists) file.delete();
@@ -127,6 +150,10 @@ export const DeletePhotoFiles = (fileNames: string[]): void => {
  * @param inUse Every photo name the database still refers to.
  */
 export const DeleteUnusedPhotos = (inUse: Set<string>): void => {
+    if (web) {
+        DeletePhotoFiles(WebPhotoNames().filter((name) => !inUse.has(name)));
+        return;
+    }
     try {
         for (const entry of PhotoFolder().list()) {
             if (entry instanceof File && !inUse.has(entry.name)) entry.delete();
@@ -143,8 +170,30 @@ export const DeleteUnusedPhotos = (inUse: Set<string>): void => {
  */
 export const PhotoDataUri = async (uri: string): Promise<string | null> => {
     try {
+        if (web) return await BlobDataUri(await (await fetch(uri)).blob());
         return `data:image/jpeg;base64,${await new File(uri).base64()}`;
     } catch {
         return null;
     }
+};
+
+/**
+ * Reads a browser blob as a data URI.
+ * @param blob The image.
+ * @returns The data URI.
+ */
+const BlobDataUri = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+    });
+
+/**
+ * Gets kept photos ready to show. Only the browser needs this; run once at start-up, before any
+ * screen reads a photo.
+ */
+export const LoadPhotos = async (): Promise<void> => {
+    if (web) await LoadWebPhotos();
 };

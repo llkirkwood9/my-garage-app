@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { Vehicle } from "../Models/Vehicle";
 import { CallDb, Rejected } from "../Lib/CallDb";
-import { DB, NowStamp } from "../Lib/Database";
+import { DB, NowStamp, RunInTransaction } from "../Lib/Database";
 import { DeletePhotoFiles, PhotoUri } from "../Lib/Photos";
 import { ValidateVehicle } from "../Lib/VehicleRules";
 import { DeleteAttachmentsFor } from "./AttachmentServices";
@@ -205,7 +205,7 @@ export const DeleteVehicle = async (id: number): Promise<boolean> => {
     const files = await CallDb(async () => {
         const db = DB();
         let removed: string[] = [];
-        await db.withExclusiveTransactionAsync(async (txn) => {
+        await RunInTransaction(db, async (txn) => {
             const vehicle = await txn.getFirstAsync<VehicleRow>(
                 "SELECT * FROM Vehicles WHERE Id = ?",
                 [id]

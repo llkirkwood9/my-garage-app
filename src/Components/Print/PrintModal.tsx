@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import Button from "../Elements/Button";
 import Modal from "../Elements/Modal";
 import Text from "../Elements/Text";
 import ToggleRow from "../Elements/ToggleRow";
 import type { PrintAction } from "../../Lib/Print";
+
+/** The browser has no share sheet; its print dialog saves PDFs instead. */
+const web = Platform.OS === "web";
 
 type Props = {
     /** What is being printed, e.g. "Maintenance history". */
@@ -33,16 +36,18 @@ const PrintModal = ({ title, onPrint, onClose }: Props) => {
             onClose={onClose}
             footer={
                 <>
+                    {!web && (
+                        <Button
+                            text="Share PDF"
+                            icon="fa-solid fa-file-pdf"
+                            onClick={() => run("share")}
+                            loading={busy === "share"}
+                            disabled={busy !== null}
+                            className="bg-zinc-600 dark:bg-zinc-600"
+                        />
+                    )}
                     <Button
-                        text="Share PDF"
-                        icon="fa-solid fa-file-pdf"
-                        onClick={() => run("share")}
-                        loading={busy === "share"}
-                        disabled={busy !== null}
-                        className="bg-zinc-600 dark:bg-zinc-600"
-                    />
-                    <Button
-                        text="Print"
+                        text={web ? "Print or save PDF" : "Print"}
                         icon="fa-solid fa-print"
                         onClick={() => run("print")}
                         loading={busy === "print"}
@@ -59,7 +64,9 @@ const PrintModal = ({ title, onPrint, onClose }: Props) => {
                     onChange={setIncludePhotos}
                 />
                 <Text className="text-sm text-zinc-500 dark:text-zinc-400">
-                    Share PDF saves the report to Files or sends it by email or message.
+                    {web
+                        ? "To keep a PDF, choose Save as PDF as the printer."
+                        : "Share PDF saves the report to Files or sends it by email or message."}
                 </Text>
             </View>
         </Modal>

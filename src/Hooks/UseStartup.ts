@@ -1,9 +1,10 @@
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import { MigrateDatabase, DB } from "../Lib/Database";
 import { ConfigureNotifications, NotificationsAllowed } from "../Lib/Notifications";
-import { DeleteUnusedPhotos } from "../Lib/Photos";
+import { DeleteUnusedPhotos, LoadPhotos } from "../Lib/Photos";
 import { AsHref } from "../Lib/Screens";
 import { LoadPhotoNamesInUse } from "../Services/AttachmentServices";
 import { SyncNotifications } from "../Services/NotificationServices";
@@ -23,6 +24,7 @@ export const useStartup = () => {
         const start = async () => {
             try {
                 await MigrateDatabase();
+                await LoadPhotos();
                 ApplyStoredTheme();
                 await ConfigureNotifications();
                 setReady(true);
@@ -51,7 +53,7 @@ export const useStartup = () => {
  * the app.
  * @param ready Only navigate once the app has drawn its screens.
  */
-export const useNotificationLinks = (ready: boolean): void => {
+const useNativeNotificationLinks = (ready: boolean): void => {
     const response = Notifications.useLastNotificationResponse();
 
     useEffect(() => {
@@ -61,3 +63,10 @@ export const useNotificationLinks = (ready: boolean): void => {
         Notifications.clearLastNotificationResponse();
     }, [ready, response]);
 };
+
+/**
+ * Opens the screen a notification points to when it is tapped. Browsers get no notifications
+ * from the app, so there is nothing to open there.
+ */
+export const useNotificationLinks: (ready: boolean) => void =
+    Platform.OS === "web" ? () => undefined : useNativeNotificationLinks;

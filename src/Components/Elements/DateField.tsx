@@ -35,7 +35,31 @@ const DateField = ({ label, value, onChange, maximum, className = "" }: Props) =
             <Text className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                 {label}
             </Text>
-            {Platform.OS === "ios" ? (
+            {Platform.OS === "web" ? (
+                <View className="min-h-[48px] flex-row items-center rounded-xl border border-zinc-300 bg-white px-3 dark:border-zinc-600 dark:bg-zinc-800">
+                    {/* The browser's own date picker; its value is yyyy-mm-dd already. */}
+                    <input
+                        type="date"
+                        value={value}
+                        max={maximum}
+                        aria-label={label}
+                        onChange={(event) => {
+                            if (event.target.value) onChange(event.target.value);
+                        }}
+                        style={{
+                            flex: 1,
+                            minHeight: 46,
+                            border: "none",
+                            outline: "none",
+                            background: "transparent",
+                            fontSize: 16,
+                            fontFamily: "inherit",
+                            color: isDark ? "#f4f4f5" : "#18181b",
+                            colorScheme: isDark ? "dark" : "light",
+                        }}
+                    />
+                </View>
+            ) : Platform.OS === "ios" ? (
                 <View className="min-h-[48px] flex-row items-center rounded-xl border border-zinc-300 bg-white px-2 dark:border-zinc-600 dark:bg-zinc-800">
                     <DateTimePicker
                         value={date}

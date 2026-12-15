@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { cx } from "../../Lib/ClassNames";
 
 type Props = {
@@ -21,7 +21,9 @@ const Card = ({ children, className = "", onPress, label }: Props) => {
     return (
         <Pressable
             onPress={onPress}
-            accessibilityRole="button"
+            // On the web a "button" is a real <button>, which can't hold the buttons some cards
+            // have (a reminder's Done); a card opens its record, so it's a link there.
+            accessibilityRole={Platform.OS === "web" ? "link" : "button"}
             accessibilityLabel={label}
             className={cx(classes, "active:opacity-80")}
         >

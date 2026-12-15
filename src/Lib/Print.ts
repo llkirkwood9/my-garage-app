@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
+import { Platform } from "react-native";
 import { Toast } from "./Toast";
 
 /** What to do with a printed page. */
@@ -19,6 +20,10 @@ export const PrintPage = async (
     action: PrintAction
 ): Promise<void> => {
     try {
+        if (Platform.OS === "web") {
+            await PrintInBrowser(html, title);
+            return;
+        }
         if (action === "print") {
             await Print.printAsync({ html });
             return;
@@ -47,5 +52,41 @@ export const PrintPage = async (
         if (/cancel/i.test(message)) return;
         console.error("Printing failed", error);
         Toast.Error("The report couldn't be made. Try again.");
+    }
+};
+
+/**
+ * Prints a page in the browser from a hidden frame, so the report prints rather than the app.
+ * The browser's print dialog also offers Save as PDF, which stands in for sharing a PDF.
+ * @param html The page.
+ * @param title The document title, which browsers suggest as the PDF's name.
+ */
+const PrintInBrowser = async (html: string, title: string): Promise<void> => {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    Object.assign(frame.style, { position: "fixed", width: "0", height: "0", border: "0" });
+    document.body.appendChild(frame);
+    try {
+        const page = frame.contentDocument!;
+        page.open();
+        page.write(html);
+        page.close();
+        page.title = title;
+        // Photos are data URIs, but still decode before they can print.
+        await Promise.all(
+            Array.from(page.images).map((image) =>
+                image.complete
+                    ? Promise.resolve()
+                    : new Promise((done) => {
+                          image.onload = done;
+                          image.onerror = done;
+                      })
+            )
+        );
+        frame.contentWindow!.focus();
+        frame.contentWindow!.print();
+    } finally {
+        // print() blocks until the dialog closes in most browsers; leave a moment for the rest.
+        setTimeout(() => frame.remove(), 1000);
     }
 };

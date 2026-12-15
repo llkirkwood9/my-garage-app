@@ -100,4 +100,4 @@ export const NotifyNow = async (title: string, body: string, url: string): Promi
  * @returns The count.
  */
 export const ScheduledCount = async (): Promise<number> =>
-    (await Notifications.getAllScheduledNotificationsAsync()).length;
+    Platform.OS === "web" ? 0 : (await Notifications.getAllScheduledNotificationsAsync()).length;

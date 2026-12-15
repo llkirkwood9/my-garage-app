@@ -1,4 +1,5 @@
-import { openDatabaseSync } from "expo-sqlite";
+import { openDatabaseAsync, openDatabaseSync } from "expo-sqlite";
+import { Platform } from "react-native";
 import type { SQLiteDatabase } from "expo-sqlite";
 
 /**
@@ -86,30 +87,65 @@ const MIGRATIONS: string[] = [
     `,
 ];
 
+const DATABASE_NAME = "my-garage.db";
+
+const web = Platform.OS === "web";
+
+/** WAL suits the phone's file system; the browser's storage keeps its own journal. */
+const OPEN_PRAGMAS = web
+    ? "PRAGMA foreign_keys = ON;"
+    : "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;";
+
 let db: SQLiteDatabase | null = null;
 
 /**
- * The app's one database, opened on first use.
+ * The app's one database. On a phone it opens on first use; in a browser MigrateDatabase opens
+ * it at start-up, because opening it synchronously there needs a cross-origin isolated page.
  * @returns The open database.
  */
 export const DB = (): SQLiteDatabase => {
     if (!db) {
-        db = openDatabaseSync("my-garage.db");
-        db.execSync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+        if (web) throw new Error("The database is opened at start-up.");
+        db = openDatabaseSync(DATABASE_NAME);
+        db.execSync(OPEN_PRAGMAS);
     }
     return db;
 };
 
 /**
- * Brings the schema up to date. Run once at start-up, before any screen reads.
+ * Runs work in one transaction: all of it is saved, or none. On a phone it gets its own
+ * connection so nothing else slips in; the browser has a single connection, where the plain
+ * transaction is the same thing.
+ * @param database The database.
+ * @param task The work, given the database to run it on.
+ */
+export const RunInTransaction = async (
+    database: SQLiteDatabase,
+    task: (txn: SQLiteDatabase) => Promise<void>
+): Promise<void> => {
+    if (web) {
+        await database.withTransactionAsync(() => task(database));
+        return;
+    }
+    await database.withExclusiveTransactionAsync(task);
+};
+
+/**
+ * Opens the database if it isn't yet and brings the schema up to date. Run once at start-up,
+ * before any screen reads.
  */
 export const MigrateDatabase = async (): Promise<void> => {
-    const database = DB();
+    if (!db) {
+        const opened = await openDatabaseAsync(DATABASE_NAME);
+        await opened.execAsync(OPEN_PRAGMAS);
+        db = opened;
+    }
+    const database = db;
     const row = await database.getFirstAsync<{ user_version: number }>("PRAGMA user_version");
     let version = row?.user_version ?? 0;
     while (version < MIGRATIONS.length) {
         const migration = MIGRATIONS[version];
-        await database.withExclusiveTransactionAsync(async (txn) => {
+        await RunInTransaction(database, async (txn) => {
             await txn.execAsync(migration);
         });
         version++;

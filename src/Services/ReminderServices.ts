@@ -1,6 +1,6 @@
 import type { Reminder } from "../Models/Reminder";
 import { CallDb, Rejected } from "../Lib/CallDb";
-import { DB, NowStamp } from "../Lib/Database";
+import { DB, NowStamp, RunInTransaction } from "../Lib/Database";
 import { Today } from "../Lib/Format";
 import { CompleteReminder as CompletedVersion, ValidateReminder } from "../Lib/ReminderRules";
 import { ValidOdometer } from "../Lib/VehicleRules";
@@ -101,7 +101,7 @@ export const CompleteReminder = async (
     const next = CompletedVersion(reminder, done.doneDate, done.odometer);
     const recordId = await CallDb(async () => {
         let id = 0;
-        await DB().withExclusiveTransactionAsync(async (txn) => {
+        await RunInTransaction(DB(), async (txn) => {
             await txn.runAsync(
                 "UPDATE Reminders SET DueDate = ?, DueOdometer = ?, MileageAlerted = ?, CompletedAt = ? WHERE Id = ?",
                 [

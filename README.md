@@ -31,6 +31,24 @@ npx expo start
 
 Or locally on a Mac / with Android Studio: `npx expo run:ios` / `npx expo run:android`.
 
+### In a browser
+
+```powershell
+npm run web
+```
+
+opens the app at http://localhost:8081. `npx expo export --platform web` builds a static site in
+`dist/` that any static host can serve (route every path to `index.html`). In the browser:
+
+- Data lives in that browser only: SQLite (WebAssembly) for records, `localStorage` for settings,
+  IndexedDB for photos. Clearing site data erases it.
+- The database is opened asynchronously there, because SQLite's synchronous calls need a
+  cross-origin isolated page; `RunInTransaction` stands in for exclusive transactions, which the
+  web build doesn't have.
+- No notifications; reminders and follow-ups show on the Reminders tab.
+- Photos come from the file picker (or the camera on a phone browser).
+- Print opens the browser's print dialog, which also saves PDFs.
+
 Before pushing:
 
 ```powershell

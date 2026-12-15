@@ -1,16 +1,18 @@
 import "../global.css";
 
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import Icon from "../Components/Elements/Icon";
 import Text from "../Components/Elements/Text";
 import ToastHost from "../Components/Elements/ToastHost";
 import { SettingsProvider } from "../Context/SettingsContext";
 import { useNotificationLinks, useStartup } from "../Hooks/UseStartup";
 import { useTheme } from "../Hooks/UseTheme";
+import { AsHref, Links, RouteId } from "../Lib/Screens";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -48,7 +50,22 @@ const Shell = () => {
     const { isDark } = useTheme();
     useNotificationLinks(true);
 
-    const pushed = { headerShown: true, headerBackTitle: "Back" };
+    // A page opened straight from its address on the web (reloaded, bookmarked, shared) has
+    // nothing under it to go back to, so its header gets a back arrow to the screen above it.
+    const pushed = ({
+        navigation,
+        route,
+    }: {
+        navigation: { canGoBack: () => boolean };
+        route: { name: string; params?: object };
+    }) => ({
+        headerShown: true,
+        headerBackTitle: "Back",
+        headerLeft:
+            Platform.OS === "web" && !navigation.canGoBack()
+                ? () => <UpButton href={ParentPath(route.name, route.params)} isDark={isDark} />
+                : undefined,
+    });
 
     return (
         <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
@@ -78,3 +95,30 @@ const Shell = () => {
         </ThemeProvider>
     );
 };
+
+/**
+ * The screen above a pushed one: a vehicle's page for its records, the garage for a vehicle.
+ * @param routeName The pushed screen's route.
+ * @param params Its parameters.
+ * @returns The path to go up to.
+ */
+const ParentPath = (routeName: string, params?: object): string => {
+    const vehicleId = RouteId((params as { vehicleId?: string } | undefined)?.vehicleId);
+    if (routeName === "vehicles/[vehicleId]/index" || vehicleId === null) return Links.garage;
+    return Links.vehicle(vehicleId);
+};
+
+/** A header back arrow that replaces the page with the one above it. */
+const UpButton = ({ href, isDark }: { href: string; isDark: boolean }) => (
+    <Pressable
+        onPress={() => router.replace(AsHref(href))}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        className="ml-2 h-10 w-10 items-center justify-center rounded-full"
+    >
+        <Icon
+            icon="fa-solid fa-arrow-left"
+            className={isDark ? "text-lg text-zinc-100" : "text-lg text-zinc-900"}
+        />
+    </Pressable>
+);

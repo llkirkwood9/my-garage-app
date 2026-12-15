@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import Button from "../Components/Elements/Button";
 import Card from "../Components/Elements/Card";
 import Page from "../Components/Elements/Page";
@@ -39,46 +39,55 @@ const SettingsPage = () => {
 
             <View className="gap-2">
                 <SectionHeader title="Notifications" />
-                <Card className="gap-3">
-                    <Text className="text-sm text-zinc-600 dark:text-zinc-300">
-                        {allowed === null
-                            ? "Checking..."
-                            : allowed
-                              ? `Notifications are on. ${scheduled ?? 0} scheduled.`
-                              : "Notifications are off, so reminders only show inside the app."}
-                    </Text>
-                    <View className="flex-row flex-wrap gap-2">
-                        {allowed === false && (
-                            <Button
-                                text="Turn on"
-                                icon="fa-solid fa-bell"
-                                onClick={enableNotifications}
-                            />
-                        )}
-                        {allowed && (
-                            <>
+                {Platform.OS === "web" ? (
+                    <Card>
+                        <Text className="text-sm text-zinc-600 dark:text-zinc-300">
+                            Notifications come from the phone app. In the browser, reminders and
+                            follow-ups show on the Reminders tab.
+                        </Text>
+                    </Card>
+                ) : (
+                    <Card className="gap-3">
+                        <Text className="text-sm text-zinc-600 dark:text-zinc-300">
+                            {allowed === null
+                                ? "Checking..."
+                                : allowed
+                                  ? `Notifications are on. ${scheduled ?? 0} scheduled.`
+                                  : "Notifications are off, so reminders only show inside the app."}
+                        </Text>
+                        <View className="flex-row flex-wrap gap-2">
+                            {allowed === false && (
                                 <Button
-                                    text="Send test"
-                                    icon="fa-solid fa-paper-plane"
-                                    onClick={sendTest}
-                                    className="bg-zinc-600 dark:bg-zinc-600"
+                                    text="Turn on"
+                                    icon="fa-solid fa-bell"
+                                    onClick={enableNotifications}
                                 />
-                                <Button
-                                    text="Reschedule all"
-                                    icon="fa-solid fa-rotate"
-                                    onClick={resync}
-                                    className="bg-zinc-600 dark:bg-zinc-600"
-                                />
-                            </>
-                        )}
-                    </View>
-                    <SelectField
-                        label="Send notifications at"
-                        value={settings.notifyHour}
-                        options={HOURS}
-                        onChange={(notifyHour) => save({ notifyHour })}
-                    />
-                </Card>
+                            )}
+                            {allowed && (
+                                <>
+                                    <Button
+                                        text="Send test"
+                                        icon="fa-solid fa-paper-plane"
+                                        onClick={sendTest}
+                                        className="bg-zinc-600 dark:bg-zinc-600"
+                                    />
+                                    <Button
+                                        text="Reschedule all"
+                                        icon="fa-solid fa-rotate"
+                                        onClick={resync}
+                                        className="bg-zinc-600 dark:bg-zinc-600"
+                                    />
+                                </>
+                            )}
+                        </View>
+                        <SelectField
+                            label="Send notifications at"
+                            value={settings.notifyHour}
+                            options={HOURS}
+                            onChange={(notifyHour) => save({ notifyHour })}
+                        />
+                    </Card>
+                )}
             </View>
 
             <View className="gap-2">
