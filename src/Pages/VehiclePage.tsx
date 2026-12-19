@@ -26,6 +26,7 @@ import { useRefreshOnFocus } from "../Hooks/UseRefreshOnFocus";
 import { useVehicle } from "../Hooks/useVehicle";
 import type { Reminder } from "../Models/Reminder";
 import { FormatCurrency, FormatDistance } from "../Lib/Format";
+import { HasExpired } from "../Lib/DocumentRules";
 import { AverageEconomy, FormatEconomy } from "../Lib/FuelRules";
 import { SearchMaintenance, TotalCost } from "../Lib/MaintenanceRules";
 import { AsHref, Links, NEW_ID, Screens } from "../Lib/Screens";
@@ -52,6 +53,8 @@ const VehiclePage = ({ vehicleId }: Props) => {
         inspections,
         followUps,
         fuel,
+        documents,
+        specs,
         loading,
         refreshing,
         notFound,
@@ -83,6 +86,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
     const name = VehicleName(vehicle);
     const description = vehicle ? VehicleDescription(vehicle) : "";
     const shown = records.length > SEARCH_FROM ? SearchMaintenance(records, search) : records;
+    const expired = documents.filter((document) => HasExpired(document)).length;
     const attention = reminders.length + followUps.length;
 
     return (
@@ -169,6 +173,22 @@ const VehiclePage = ({ vehicleId }: Props) => {
                             onPress={() => router.push(AsHref(Links.costs(vehicle.id!)))}
                         />
                     </View>
+                    <View className="flex-row gap-3">
+                        <StatCard
+                            icon="fa-solid fa-file-lines"
+                            label={Screens.documents.title}
+                            value={
+                                expired ? `${expired} expired` : String(documents.length || "Add")
+                            }
+                            onPress={() => router.push(AsHref(Links.documents(vehicle.id!)))}
+                        />
+                        <StatCard
+                            icon="fa-solid fa-list-check"
+                            label={Screens.specs.title}
+                            value={String(specs.length || "Add")}
+                            onPress={() => router.push(AsHref(Links.specs(vehicle.id!)))}
+                        />
+                    </View>
 
                     <SegmentedControl
                         label="Vehicle sections"
@@ -252,11 +272,21 @@ const VehiclePage = ({ vehicleId }: Props) => {
                             <SectionHeader
                                 title="Reminders"
                                 actions={
-                                    <Button
-                                        text="Add"
-                                        icon="fa-solid fa-plus"
-                                        onClick={() => setReminderForm("new")}
-                                    />
+                                    <View className="flex-row gap-2">
+                                        <Button
+                                            icon="fa-solid fa-calendar-plus"
+                                            title="Service schedule"
+                                            onClick={() =>
+                                                router.push(AsHref(Links.schedule(vehicle.id!)))
+                                            }
+                                            className="bg-zinc-600 dark:bg-zinc-600"
+                                        />
+                                        <Button
+                                            text="Add"
+                                            icon="fa-solid fa-plus"
+                                            onClick={() => setReminderForm("new")}
+                                        />
+                                    </View>
                                 }
                             />
                             {reminders.length === 0 ? (
@@ -288,6 +318,16 @@ const VehiclePage = ({ vehicleId }: Props) => {
                                                         Links.inspection(
                                                             vehicle.id!,
                                                             followUp.inspectionId!
+                                                        )
+                                                    )
+                                                )
+                                            }
+                                            onLogRepair={() =>
+                                                router.push(
+                                                    AsHref(
+                                                        Links.logRepair(
+                                                            vehicle.id!,
+                                                            followUp.itemId!
                                                         )
                                                     )
                                                 )

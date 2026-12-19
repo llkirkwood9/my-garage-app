@@ -17,10 +17,7 @@ export const useRefreshOnFocus = (refresh: () => unknown): void => {
 
     useFocusEffect(
         useCallback(() => {
-            if (!seen.current) {
-                seen.current = true;
-                return;
-            }
+            if (!seen.current) return;
             // Flicking between tabs doesn't stack up reloads.
             if (running.current) return;
             running.current = true;
@@ -29,4 +26,10 @@ export const useRefreshOnFocus = (refresh: () => unknown): void => {
             });
         }, [])
     );
+
+    // After the focus effect, so only a focus on opening is skipped. A screen that opens underneath
+    // another one has been waiting since then, and reloads when it is first seen.
+    useEffect(() => {
+        seen.current = true;
+    }, []);
 };

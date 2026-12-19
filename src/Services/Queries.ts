@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { FollowUp, InspectionStatus } from "../Models/Inspection";
 import type { Reminder } from "../Models/Reminder";
+import type { VehicleDocument } from "../Models/VehicleDocument";
 import { VehicleName } from "../Lib/VehicleRules";
 
 /**
@@ -148,5 +149,64 @@ export const LoadFollowUps = async (
         notes: row.Notes,
         inspectionDate: row.InspectionDate,
         followUpDate: row.FollowUpDate,
+    }));
+};
+
+type DocumentRow = {
+    Id: number;
+    VehicleId: number;
+    Title: string;
+    Notes: string;
+    ExpiryDate: string | null;
+    CreatedAt: string;
+    AttachmentCount: number;
+    VehicleName: string;
+    VehicleYear: number | null;
+    VehicleMake: string;
+    VehicleModel: string;
+};
+
+/**
+ * Documents, soonest to expire first, then those that don't.
+ * @param db The database.
+ * @param options Only one vehicle's, or one document.
+ * @returns The documents, without their photos.
+ */
+export const LoadDocuments = async (
+    db: SQLiteDatabase,
+    options: { vehicleId?: number; documentId?: number } = {}
+): Promise<VehicleDocument[]> => {
+    const where: string[] = [];
+    const params: number[] = [];
+    if (options.vehicleId) {
+        where.push("d.VehicleId = ?");
+        params.push(options.vehicleId);
+    }
+    if (options.documentId) {
+        where.push("d.Id = ?");
+        params.push(options.documentId);
+    }
+    const rows = await db.getAllAsync<DocumentRow>(
+        `SELECT d.*, v.Name AS VehicleName, v.Year AS VehicleYear, v.Make AS VehicleMake, v.Model AS VehicleModel,
+                (SELECT COUNT(*) FROM Attachments a WHERE a.OwnerType = 'Document' AND a.OwnerId = d.Id) AS AttachmentCount
+         FROM Documents d JOIN Vehicles v ON v.Id = d.VehicleId
+         ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+         ORDER BY d.ExpiryDate IS NULL, d.ExpiryDate, d.Title`,
+        params
+    );
+    return rows.map((row) => ({
+        id: row.Id,
+        vehicleId: row.VehicleId,
+        title: row.Title,
+        notes: row.Notes,
+        expiryDate: row.ExpiryDate,
+        attachmentCount: row.AttachmentCount,
+        vehicleName: VehicleName({
+            name: row.VehicleName,
+            year: row.VehicleYear,
+            make: row.VehicleMake,
+            model: row.VehicleModel,
+        }),
+        createdAt: row.CreatedAt,
     }));
 };

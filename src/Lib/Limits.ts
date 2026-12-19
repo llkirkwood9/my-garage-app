@@ -12,6 +12,8 @@ export const Limits = {
     inspector: 80,
     itemName: 60,
     notes: 2000,
+    specName: 60,
+    specValue: 200,
     /** Highest odometer reading the app accepts. */
     odometer: 9_999_999,
     /** Highest cost, in cents ($1,000,000). */

@@ -14,7 +14,7 @@ import type { DistanceUnit } from "../../Models/Settings";
 import type { Vehicle } from "../../Models/Vehicle";
 import { AddMonths, NumberInput, ParseWholeNumber, Today } from "../../Lib/Format";
 import { Limits } from "../../Lib/Limits";
-import { REMINDER_PRESETS } from "../../Lib/ReminderRules";
+import { PresetDistance, REMINDER_PRESETS } from "../../Lib/ReminderRules";
 import { VehicleName } from "../../Lib/VehicleRules";
 
 type Props = {
@@ -59,11 +59,12 @@ const ReminderFormModal = ({ reminder, vehicles, unit, onSave, onDelete, onClose
         setByDate(Boolean(preset.months));
         if (preset.months) setDueDate(AddMonths(Today(), preset.months));
         setRepeatMonths(NumberInput(preset.months));
-        setRepeatDistance(NumberInput(preset.distance));
+        const distance = PresetDistance(preset.distance, unit);
+        setRepeatDistance(NumberInput(distance));
         const odometer = vehicle?.odometer;
         setDueOdometer(
-            preset.distance && odometer !== null && odometer !== undefined
-                ? String(odometer + preset.distance)
+            distance && odometer !== null && odometer !== undefined
+                ? String(odometer + distance)
                 : ""
         );
     };

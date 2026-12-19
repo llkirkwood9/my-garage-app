@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
+import DocumentRow from "../Components/Documents/DocumentRow";
 import CompleteReminderModal from "../Components/Reminders/CompleteReminderModal";
 import FollowUpRow from "../Components/Reminders/FollowUpRow";
 import ReminderFormModal from "../Components/Reminders/ReminderFormModal";
@@ -31,6 +32,7 @@ const RemindersPage = () => {
     const {
         groups,
         followUps,
+        documents,
         vehicles,
         loading,
         refreshing,
@@ -72,7 +74,7 @@ const RemindersPage = () => {
                         />
                     }
                 />
-            ) : total === 0 && followUps.length === 0 ? (
+            ) : total === 0 && followUps.length === 0 && documents.length === 0 ? (
                 <EmptyState
                     icon="fa-solid fa-bell-slash"
                     message="No reminders."
@@ -86,6 +88,30 @@ const RemindersPage = () => {
                 />
             ) : (
                 <>
+                    {documents.length > 0 && (
+                        <View className="gap-3">
+                            <SectionHeader
+                                title={Screens.documents.title}
+                                detail={String(documents.length)}
+                            />
+                            {documents.map((document) => (
+                                <DocumentRow
+                                    key={document.id}
+                                    document={document}
+                                    settings={settings}
+                                    showVehicle={vehicles.length > 1}
+                                    onPress={() =>
+                                        router.push(
+                                            AsHref(
+                                                Links.document(document.vehicleId!, document.id!)
+                                            )
+                                        )
+                                    }
+                                />
+                            ))}
+                        </View>
+                    )}
+
                     {SECTIONS.filter((section) => groups[section.state].length > 0).map(
                         (section) => (
                             <View key={section.state} className="gap-3">
@@ -124,6 +150,16 @@ const RemindersPage = () => {
                                                 Links.inspection(
                                                     followUp.vehicleId!,
                                                     followUp.inspectionId!
+                                                )
+                                            )
+                                        )
+                                    }
+                                    onLogRepair={() =>
+                                        router.push(
+                                            AsHref(
+                                                Links.logRepair(
+                                                    followUp.vehicleId!,
+                                                    followUp.itemId!
                                                 )
                                             )
                                         )

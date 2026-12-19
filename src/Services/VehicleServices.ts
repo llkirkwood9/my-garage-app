@@ -197,7 +197,7 @@ export const UpdateOdometer = async (vehicleId: number, reading: number): Promis
 //*** DELETE METHODS ***//
 
 /**
- * Deletes a vehicle with all of its maintenance, reminders, inspections and photos.
+ * Deletes a vehicle with everything logged for it, photos included.
  * @param id The vehicle.
  * @returns True when it was deleted.
  */
@@ -218,7 +218,16 @@ export const DeleteVehicle = async (id: number): Promise<boolean> => {
                 "SELECT it.Id FROM InspectionItems it JOIN Inspections i ON i.Id = it.InspectionId WHERE i.VehicleId = ?",
                 [id]
             );
+            const documents = await txn.getAllAsync<{ Id: number }>(
+                "SELECT Id FROM Documents WHERE VehicleId = ?",
+                [id]
+            );
             removed = [
+                ...(await DeleteAttachmentsFor(
+                    txn,
+                    "Document",
+                    documents.map((d) => d.Id)
+                )),
                 ...(await DeleteAttachmentsFor(
                     txn,
                     "Maintenance",

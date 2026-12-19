@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
+import Button from "../Elements/Button";
 import Card from "../Elements/Card";
 import Icon from "../Elements/Icon";
 import IconButton from "../Elements/IconButton";
@@ -28,6 +29,8 @@ type Props = {
     onAddPhotos: (source: PhotoSource) => Promise<void>;
     onRemovePhoto: (attachment: Attachment) => void;
     onRemove: () => void;
+    /** Opens a maintenance record for fixing it; only for an item that has been saved. */
+    onLogRepair?: () => void;
 };
 
 /**
@@ -43,6 +46,7 @@ const InspectionItemCard = ({
     onAddPhotos,
     onRemovePhoto,
     onRemove,
+    onLogRepair,
 }: Props) => {
     const flagged = IsFlagged(item.status);
     const [open, setOpen] = useState<boolean>(false);
@@ -144,6 +148,13 @@ const InspectionItemCard = ({
                                     onChange({ resolvedAt: resolved ? Today() : null })
                                 }
                             />
+                            {onLogRepair && !item.resolvedAt && (
+                                <Button
+                                    text="Log repair"
+                                    icon="fa-solid fa-wrench"
+                                    onClick={onLogRepair}
+                                />
+                            )}
                         </View>
                     )}
                 </View>

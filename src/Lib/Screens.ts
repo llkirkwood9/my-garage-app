@@ -10,6 +10,9 @@ export const Screens = {
     inspection: { title: "Inspection" },
     fuel: { title: "Fuel" },
     costs: { title: "Costs" },
+    documents: { title: "Documents" },
+    specs: { title: "Specs & parts" },
+    schedule: { title: "Service schedule" },
 };
 
 /** The id used in a link for a record that hasn't been saved yet. */
@@ -54,6 +57,40 @@ export const Links = {
      * @returns The path.
      */
     costs: (vehicleId: number) => `/vehicles/${vehicleId}/costs`,
+    /**
+     * A vehicle's documents.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    documents: (vehicleId: number) => `/vehicles/${vehicleId}/documents`,
+    /**
+     * A document, or a new one.
+     * @param vehicleId The vehicle.
+     * @param documentId The document, or NEW_ID.
+     * @returns The path.
+     */
+    document: (vehicleId: number, documentId: number | typeof NEW_ID) =>
+        `/vehicles/${vehicleId}/documents/${documentId}`,
+    /**
+     * A vehicle's specs and part numbers.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    specs: (vehicleId: number) => `/vehicles/${vehicleId}/specs`,
+    /**
+     * Common services to add as reminders.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    schedule: (vehicleId: number) => `/vehicles/${vehicleId}/schedule`,
+    /**
+     * A new maintenance record for fixing a yellow or red inspection item.
+     * @param vehicleId The vehicle.
+     * @param itemId The inspection item.
+     * @returns The path.
+     */
+    logRepair: (vehicleId: number, itemId: number) =>
+        `/vehicles/${vehicleId}/maintenance/${NEW_ID}?item=${itemId}`,
 };
 
 /**

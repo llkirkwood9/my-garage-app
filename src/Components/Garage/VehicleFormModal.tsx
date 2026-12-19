@@ -202,7 +202,7 @@ const VehicleFormModal = ({ vehicle, onSave, onDelete, onClose }: Props) => {
             {confirmDelete && onDelete && (
                 <ConfirmationModal
                     title="Delete vehicle?"
-                    message={`This deletes ${VehicleName(vehicle)} with all of its maintenance, reminders, inspections and photos. It can't be undone.`}
+                    message={`This deletes ${VehicleName(vehicle)} with all of its records, documents and photos. It can't be undone.`}
                     confirmText="Delete"
                     destructive
                     confirmWord="DELETE"

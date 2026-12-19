@@ -3,6 +3,7 @@ import { useSettings } from "../Context/SettingsContext";
 import type { Vehicle, VehicleSummary } from "../Models/Vehicle";
 import { SummarizeVehicles } from "../Lib/ReminderRules";
 import { Toast } from "../Lib/Toast";
+import { GetDocuments } from "../Services/DocumentServices";
 import { GetFollowUps } from "../Services/InspectionServices";
 import { GetReminders } from "../Services/ReminderServices";
 import { AddVehicle, GetVehicles } from "../Services/VehicleServices";
@@ -21,12 +22,17 @@ export const useGarage = () => {
      * Reads the vehicles and their reminders.
      */
     const load = useCallback(async () => {
-        const [list, reminders, followUps] = await Promise.all([
+        const [list, reminders, followUps, documents] = await Promise.all([
             GetVehicles(),
             GetReminders(),
             GetFollowUps(),
+            GetDocuments(),
         ]);
-        setVehicles(SummarizeVehicles(list, reminders, followUps, settings));
+        // A document that expires counts like a reminder due that day.
+        const expiries = documents
+            .filter((document) => document.expiryDate)
+            .map(({ vehicleId, expiryDate }) => ({ vehicleId, dueDate: expiryDate }));
+        setVehicles(SummarizeVehicles(list, [...reminders, ...expiries], followUps, settings));
         setLoading(false);
     }, [settings]);
 

@@ -1,5 +1,5 @@
 import type { Reminder } from "../Models/Reminder";
-import type { Settings } from "../Models/Settings";
+import type { DistanceUnit, Settings } from "../Models/Settings";
 import { AddDays, AddMonths, DaysBetween, FromDateValue, Today } from "./Format";
 import { Limits } from "./Limits";
 import { ValidOdometer } from "./VehicleRules";
@@ -166,18 +166,76 @@ export const ValidateReminder = (reminder: Reminder): string | null => {
     return null;
 };
 
-/** Common services and how often they come round, to start a reminder from. */
-export const REMINDER_PRESETS: { title: string; months: number | null; distance: number | null }[] =
-    [
-        { title: "Oil change", months: 6, distance: 5000 },
-        { title: "Tire rotation", months: 6, distance: 6000 },
-        { title: "Engine air filter", months: 24, distance: 15000 },
-        { title: "Cabin air filter", months: 12, distance: 15000 },
-        { title: "Brake fluid", months: 24, distance: null },
-        { title: "Coolant flush", months: 60, distance: 60000 },
-        { title: "Registration renewal", months: 12, distance: null },
-        { title: "State inspection", months: 12, distance: null },
-    ];
+/** A service and how often it comes round. */
+export type ScheduledService = {
+    title: string;
+    months: number | null;
+    distance: number | null;
+};
+
+/**
+ * Common services and how often they come round, in months and miles, to start a reminder from.
+ * Paperwork falls on its own date, so it isn't part of a service schedule.
+ */
+export const REMINDER_PRESETS: (ScheduledService & { paperwork?: boolean })[] = [
+    { title: "Oil change", months: 6, distance: 5000 },
+    { title: "Tire rotation", months: 6, distance: 6000 },
+    { title: "Brake inspection", months: 12, distance: 12000 },
+    { title: "Engine air filter", months: 24, distance: 15000 },
+    { title: "Cabin air filter", months: 12, distance: 15000 },
+    { title: "Wiper blades", months: 12, distance: null },
+    { title: "Brake fluid", months: 24, distance: null },
+    { title: "Transmission fluid", months: null, distance: 60000 },
+    { title: "Spark plugs", months: null, distance: 60000 },
+    { title: "Coolant flush", months: 60, distance: 60000 },
+    { title: "Registration renewal", months: 12, distance: null, paperwork: true },
+    { title: "State inspection", months: 12, distance: null, paperwork: true },
+];
+
+/**
+ * A preset's distance in the user's unit, to the nearest thousand.
+ * @param miles The preset's distance.
+ * @param unit Miles or kilometres.
+ * @returns The distance, or null when it goes by time only.
+ */
+export const PresetDistance = (miles: number | null, unit: DistanceUnit): number | null =>
+    miles === null || unit === "mi" ? miles : Math.round((miles * 1.609) / 1000) * 1000;
+
+/**
+ * Turns chosen services into repeating reminders, first due one interval from now.
+ * @param vehicleId The vehicle.
+ * @param odometer Its reading; needed by any service that goes by distance.
+ * @param services The services and their intervals.
+ * @param today Today's yyyy-mm-dd.
+ * @returns The reminders, or the problem with one of them.
+ */
+export const ScheduleReminders = (
+    vehicleId: number,
+    odometer: number | null,
+    services: ScheduledService[],
+    today: string = Today()
+): Reminder[] | string => {
+    const reminders: Reminder[] = [];
+    for (const { title, months, distance } of services) {
+        if (months === null && distance === null) return `${title} needs an interval.`;
+        if (distance !== null && odometer === null)
+            return "Enter the odometer to use distance intervals.";
+        const reminder: Reminder = {
+            vehicleId,
+            title,
+            repeatMonths: months,
+            repeatDistance: distance,
+            dueDate: months === null ? null : today,
+            dueOdometer: distance === null ? null : odometer! + distance,
+        };
+        // Checked before the date is worked out, which needs a sensible number of months.
+        const problem = ValidateReminder(reminder);
+        if (problem) return `${title}: ${problem}`;
+        if (months !== null) reminder.dueDate = AddMonths(today, months);
+        reminders.push(reminder);
+    }
+    return reminders;
+};
 
 /**
  * Adds to each vehicle how many of its reminders are overdue or due soon and how many inspection

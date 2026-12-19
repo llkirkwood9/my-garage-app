@@ -92,6 +92,13 @@ const Shell = () => {
                     />
                     <Stack.Screen name="vehicles/[vehicleId]/fuel" options={pushed} />
                     <Stack.Screen name="vehicles/[vehicleId]/costs" options={pushed} />
+                    <Stack.Screen name="vehicles/[vehicleId]/documents/index" options={pushed} />
+                    <Stack.Screen
+                        name="vehicles/[vehicleId]/documents/[documentId]"
+                        options={pushed}
+                    />
+                    <Stack.Screen name="vehicles/[vehicleId]/specs" options={pushed} />
+                    <Stack.Screen name="vehicles/[vehicleId]/schedule" options={pushed} />
                     <Stack.Screen name="+not-found" options={pushed} />
                 </Stack>
                 <ToastHost />
@@ -109,6 +116,7 @@ const Shell = () => {
 const ParentPath = (routeName: string, params?: object): string => {
     const vehicleId = RouteId((params as { vehicleId?: string } | undefined)?.vehicleId);
     if (routeName === "vehicles/[vehicleId]/index" || vehicleId === null) return Links.garage;
+    if (routeName.endsWith("[documentId]")) return Links.documents(vehicleId);
     return Links.vehicle(vehicleId);
 };
 

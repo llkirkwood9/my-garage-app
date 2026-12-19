@@ -1,7 +1,7 @@
 /** What a photo is attached to. */
-export type AttachmentOwner = "Maintenance" | "InspectionItem";
+export type AttachmentOwner = "Maintenance" | "InspectionItem" | "Document";
 
-/** A photo kept on the device: a receipt, or a picture of an inspection item. */
+/** A photo kept on the device: a receipt, an inspection item or a document. */
 export type Attachment = {
     id?: number;
     ownerType?: AttachmentOwner;

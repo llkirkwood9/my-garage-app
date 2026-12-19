@@ -1,4 +1,4 @@
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import InspectionItemCard from "../Components/Inspections/InspectionItemCard";
@@ -7,6 +7,7 @@ import Button from "../Components/Elements/Button";
 import Card from "../Components/Elements/Card";
 import ConfirmationModal from "../Components/Elements/ConfirmationModal";
 import DateField from "../Components/Elements/DateField";
+import DiscardChanges from "../Components/Elements/DiscardChanges";
 import ListSkeleton from "../Components/Elements/ListSkeleton";
 import Page from "../Components/Elements/Page";
 import SaveBar from "../Components/Elements/SaveBar";
@@ -15,9 +16,11 @@ import Text from "../Components/Elements/Text";
 import TextArea from "../Components/Elements/TextArea";
 import TextField from "../Components/Elements/TextField";
 import { useInspectionEditor } from "../Hooks/useInspectionEditor";
+import { useRefreshOnFocus } from "../Hooks/UseRefreshOnFocus";
 import { FormatShortDate, Today } from "../Lib/Format";
 import { CountStatuses } from "../Lib/InspectionRules";
 import { Limits } from "../Lib/Limits";
+import { AsHref, Links } from "../Lib/Screens";
 import { VehicleName } from "../Lib/VehicleRules";
 import NotFoundPage from "./NotFoundPage";
 
@@ -40,6 +43,7 @@ const InspectionPage = ({ vehicleId, inspectionId }: Props) => {
         unsavedChanges,
         isNew,
         settings,
+        refreshResolved,
         setField,
         setItem,
         setStatus,
@@ -52,6 +56,7 @@ const InspectionPage = ({ vehicleId, inspectionId }: Props) => {
         deleteInspection,
         print,
     } = useInspectionEditor(vehicleId, inspectionId);
+    useRefreshOnFocus(refreshResolved);
     const [newItem, setNewItem] = useState<string>("");
     const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
     const [printing, setPrinting] = useState<boolean>(false);
@@ -167,6 +172,12 @@ const InspectionPage = ({ vehicleId, inspectionId }: Props) => {
                             onAddPhotos={(source) => addPhotos(item.key, source)}
                             onRemovePhoto={(attachment) => removePhoto(item.key, attachment)}
                             onRemove={() => removeItem(item.key)}
+                            onLogRepair={
+                                item.id
+                                    ? () =>
+                                          router.push(AsHref(Links.logRepair(vehicleId!, item.id!)))
+                                    : undefined
+                            }
                         />
                     ))}
 
@@ -196,17 +207,7 @@ const InspectionPage = ({ vehicleId, inspectionId }: Props) => {
                 </>
             )}
 
-            {unsavedChanges.confirming && (
-                <ConfirmationModal
-                    title="Discard changes?"
-                    message="Your changes haven't been saved."
-                    confirmText="Discard"
-                    cancelText="Keep editing"
-                    destructive
-                    onConfirm={unsavedChanges.discard}
-                    onCancel={unsavedChanges.keepEditing}
-                />
-            )}
+            <DiscardChanges changes={unsavedChanges} />
             {confirmDelete && (
                 <ConfirmationModal
                     title="Delete inspection?"

@@ -6,6 +6,7 @@ import Button from "../Components/Elements/Button";
 import Card from "../Components/Elements/Card";
 import ConfirmationModal from "../Components/Elements/ConfirmationModal";
 import DateField from "../Components/Elements/DateField";
+import DiscardChanges from "../Components/Elements/DiscardChanges";
 import ListSkeleton from "../Components/Elements/ListSkeleton";
 import Page from "../Components/Elements/Page";
 import PhotoStrip from "../Components/Elements/PhotoStrip";
@@ -24,12 +25,14 @@ import NotFoundPage from "./NotFoundPage";
 type Props = {
     vehicleId: number | null;
     recordId: number | null;
+    /** For a new record, the yellow or red inspection item it fixes. */
+    repairedItemId?: number | null;
 };
 
 /**
  * One maintenance record: what was done, when, at what reading, what it cost, and the receipts.
  */
-const MaintenancePage = ({ vehicleId, recordId }: Props) => {
+const MaintenancePage = ({ vehicleId, recordId, repairedItemId }: Props) => {
     const {
         vehicle,
         form,
@@ -45,7 +48,7 @@ const MaintenancePage = ({ vehicleId, recordId }: Props) => {
         save,
         deleteRecord,
         print,
-    } = useMaintenanceEditor(vehicleId, recordId);
+    } = useMaintenanceEditor(vehicleId, recordId, repairedItemId);
     const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
     const [printing, setPrinting] = useState<boolean>(false);
 
@@ -175,17 +178,7 @@ const MaintenancePage = ({ vehicleId, recordId }: Props) => {
                 </>
             )}
 
-            {unsavedChanges.confirming && (
-                <ConfirmationModal
-                    title="Discard changes?"
-                    message="Your changes haven't been saved."
-                    confirmText="Discard"
-                    cancelText="Keep editing"
-                    destructive
-                    onConfirm={unsavedChanges.discard}
-                    onCancel={unsavedChanges.keepEditing}
-                />
-            )}
+            <DiscardChanges changes={unsavedChanges} />
             {confirmDelete && (
                 <ConfirmationModal
                     title="Delete record?"

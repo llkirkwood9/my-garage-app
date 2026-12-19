@@ -1,10 +1,11 @@
 import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
 import { CallDb, Rejected } from "../Lib/CallDb";
 import { DB, NowStamp, RunInTransaction } from "../Lib/Database";
+import { Today } from "../Lib/Format";
 import { ValidateMaintenance } from "../Lib/MaintenanceRules";
 import { DeletePhotoFiles } from "../Lib/Photos";
 import { DeleteAttachmentsFor, LoadAttachments, SyncAttachments } from "./AttachmentServices";
-import { CheckMileage } from "./NotificationServices";
+import { CheckMileage, SyncNotifications } from "./NotificationServices";
 import { RaiseOdometer } from "./VehicleServices";
 
 type MaintenanceRow = {
@@ -103,10 +104,12 @@ export const GetMaintenanceRecord = async (id: number): Promise<MaintenanceRecor
  * Adds or updates a record with its receipts, and raises the vehicle's odometer if this reading
  * is higher.
  * @param record The record; no id adds it.
+ * @param repairedItemId The inspection item this fixed, which is marked dealt with.
  * @returns The saved record, or null when it was rejected or failed.
  */
 export const SaveMaintenance = async (
-    record: MaintenanceRecord
+    record: MaintenanceRecord,
+    repairedItemId: number | null = null
 ): Promise<MaintenanceRecord | null> => {
     if (!record.vehicleId) return null;
     if (Rejected(ValidateMaintenance(record))) return null;
@@ -142,12 +145,19 @@ export const SaveMaintenance = async (
             }
             removed = await SyncAttachments(txn, "Maintenance", id, record.attachments ?? []);
             raised = await RaiseOdometer(txn, record.vehicleId!, record.odometer);
+            if (repairedItemId)
+                await txn.runAsync(
+                    `UPDATE InspectionItems SET ResolvedAt = ?
+                     WHERE Id = ? AND InspectionId IN (SELECT Id FROM Inspections WHERE VehicleId = ?)`,
+                    [Today(), repairedItemId, record.vehicleId!]
+                );
         });
         DeletePhotoFiles(removed);
         return GetMaintenanceRecord(id);
     }, null);
 
     if (saved && raised) await CheckMileage(record.vehicleId);
+    if (saved && repairedItemId) await SyncNotifications();
     return saved;
 };
 

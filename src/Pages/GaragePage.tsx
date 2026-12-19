@@ -65,7 +65,10 @@ const GaragePage = () => {
                 <VehicleFormModal
                     onSave={async (vehicle) => {
                         const saved = await addVehicle(vehicle);
-                        if (saved) router.push(AsHref(Links.vehicle(saved.id!)));
+                        if (saved) {
+                            router.push(AsHref(Links.vehicle(saved.id!)));
+                            router.push(AsHref(Links.schedule(saved.id!)));
+                        }
                         return saved;
                     }}
                     onClose={() => setAdding(false)}

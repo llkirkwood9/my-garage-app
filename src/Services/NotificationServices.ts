@@ -12,7 +12,7 @@ import type { PlannedNotification } from "../Lib/Notifications";
 import { AtHour, MileageStage, ReminderFireTimes } from "../Lib/ReminderRules";
 import { Links } from "../Lib/Screens";
 import { ReadSettings } from "../Lib/SettingsStore";
-import { LoadFollowUps, LoadReminders } from "./Queries";
+import { LoadDocuments, LoadFollowUps, LoadReminders } from "./Queries";
 
 /** Syncs run one after another, so two saves close together can't interleave their schedules. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -21,7 +21,7 @@ let queue: Promise<unknown> = Promise.resolve();
 
 /**
  * Rebuilds every scheduled notification from the database: each reminder's heads-up and due-day
- * notifications, and each open yellow or red item's follow-up. Called after anything that changes
+ * notifications, each open yellow or red item's follow-up, and each document's expiry. Called after anything that changes
  * them, and at start-up. Quietly does nothing when notifications aren't allowed.
  * @returns How many are scheduled, or null when it failed.
  */
@@ -55,6 +55,20 @@ export const SyncNotifications = (): Promise<number | null> => {
                         at: AtHour(item.followUpDate, settings.notifyHour),
                         url: Links.inspection(item.vehicleId!, item.inspectionId!),
                     });
+                }
+
+                for (const document of await LoadDocuments(db)) {
+                    const expiry = { dueDate: document.expiryDate };
+                    for (const time of ReminderFireTimes(expiry, settings)) {
+                        planned.push({
+                            title: time.early
+                                ? `${document.title} expires soon`
+                                : `${document.title} expires today`,
+                            body: `${document.vehicleName} - ${FormatShortDate(document.expiryDate)}`,
+                            at: time.at,
+                            url: Links.document(document.vehicleId!, document.id!),
+                        });
+                    }
                 }
 
                 return ReplaceScheduled(planned);

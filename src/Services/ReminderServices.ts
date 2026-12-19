@@ -68,6 +68,48 @@ export const SaveReminder = async (reminder: Reminder): Promise<Reminder | null>
     return saved;
 };
 
+/**
+ * Adds several reminders to a vehicle at once: all of them, or none.
+ * @param vehicleId The vehicle.
+ * @param reminders The new reminders, already checked.
+ * @param odometer The reading they count from; raises the vehicle's if it is higher.
+ * @returns True when they were saved.
+ */
+export const AddReminders = async (
+    vehicleId: number,
+    reminders: Reminder[],
+    odometer: number | null
+): Promise<boolean> => {
+    if (odometer !== null && !ValidOdometer(odometer)) {
+        Rejected("Enter the odometer as a whole number.");
+        return false;
+    }
+    const saved = await CallDb(async () => {
+        await RunInTransaction(DB(), async (txn) => {
+            for (const reminder of reminders)
+                await txn.runAsync(
+                    `INSERT INTO Reminders (VehicleId, Title, DueDate, DueOdometer, RepeatMonths, RepeatDistance, CreatedAt)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                    [
+                        vehicleId,
+                        reminder.title!,
+                        reminder.dueDate ?? null,
+                        reminder.dueOdometer ?? null,
+                        reminder.repeatMonths ?? null,
+                        reminder.repeatDistance ?? null,
+                        NowStamp(),
+                    ]
+                );
+            await RaiseOdometer(txn, vehicleId, odometer);
+        });
+        return true;
+    }, false);
+    if (!saved) return false;
+    await CheckMileage(vehicleId);
+    await SyncNotifications();
+    return true;
+};
+
 /** How a reminder was done, from the "Mark done" sheet. */
 export type ReminderDone = {
     doneDate: string;

@@ -23,6 +23,8 @@ const TABLES = [
     "Reminders",
     "Inspections",
     "InspectionItems",
+    "Documents",
+    "Specs",
     "Attachments",
 ];
 

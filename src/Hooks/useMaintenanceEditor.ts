@@ -18,6 +18,7 @@ import {
     GetMaintenanceRecord,
     SaveMaintenance,
 } from "../Services/MaintenanceServices";
+import { GetInspectionItem } from "../Services/InspectionServices";
 import { GetVehicle } from "../Services/VehicleServices";
 import { useUnsavedChanges } from "./UseUnsavedChanges";
 
@@ -48,9 +49,14 @@ const EMPTY: MaintenanceForm = {
  * The maintenance record screen: one record's details and receipts, new or existing.
  * @param vehicleId The vehicle.
  * @param recordId The record, or null for a new one.
+ * @param repairedItemId For a new record, the yellow or red inspection item it fixes.
  * @returns The form, loading state, and actions.
  */
-export const useMaintenanceEditor = (vehicleId: number | null, recordId: number | null) => {
+export const useMaintenanceEditor = (
+    vehicleId: number | null,
+    recordId: number | null,
+    repairedItemId: number | null = null
+) => {
     const settings = useSettings();
     const [vehicle, setVehicle] = useState<Vehicle | null>(null);
     const [form, setForm] = useState<MaintenanceForm>(EMPTY);
@@ -84,7 +90,14 @@ export const useMaintenanceEditor = (vehicleId: number | null, recordId: number 
         const found = await GetVehicle(vehicleId);
         setVehicle(found);
         if (!recordId) {
-            begin({ ...EMPTY, serviceDate: Today(), odometer: NumberInput(found?.odometer) });
+            const item = repairedItemId ? await GetInspectionItem(repairedItemId, vehicleId) : null;
+            begin({
+                ...EMPTY,
+                title: item?.name ?? "",
+                notes: item?.notes ?? "",
+                serviceDate: Today(),
+                odometer: NumberInput(found?.odometer),
+            });
             setNotFound(!found);
             setLoading(false);
             return;
@@ -105,7 +118,7 @@ export const useMaintenanceEditor = (vehicleId: number | null, recordId: number 
             });
         }
         setLoading(false);
-    }, [vehicleId, recordId]);
+    }, [vehicleId, recordId, repairedItemId]);
 
     useEffect(() => {
         load();
@@ -160,18 +173,21 @@ export const useMaintenanceEditor = (vehicleId: number | null, recordId: number 
         const odometer = ParseWholeNumber(form.odometer);
         const costCents = ParseCurrency(form.cost);
         setSaving(true);
-        const saved = await SaveMaintenance({
-            id: recordId ?? undefined,
-            vehicleId,
-            title: form.title,
-            category: form.category,
-            serviceDate: form.serviceDate,
-            odometer,
-            costCents,
-            shop: form.shop,
-            notes: form.notes,
-            attachments: form.attachments,
-        });
+        const saved = await SaveMaintenance(
+            {
+                id: recordId ?? undefined,
+                vehicleId,
+                title: form.title,
+                category: form.category,
+                serviceDate: form.serviceDate,
+                odometer,
+                costCents,
+                shop: form.shop,
+                notes: form.notes,
+                attachments: form.attachments,
+            },
+            recordId ? null : repairedItemId
+        );
         setSaving(false);
         if (!saved) return false;
         unsaved.current.clear();

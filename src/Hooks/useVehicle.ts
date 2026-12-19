@@ -6,6 +6,8 @@ import type { FuelLog } from "../Models/FuelLog";
 import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
 import type { Reminder } from "../Models/Reminder";
 import type { Vehicle } from "../Models/Vehicle";
+import type { VehicleDocument } from "../Models/VehicleDocument";
+import type { Spec } from "../Models/Spec";
 import { PrintPage } from "../Lib/Print";
 import type { PrintAction } from "../Lib/Print";
 import { MaintenanceReport } from "../Lib/Reports";
@@ -13,6 +15,8 @@ import { STATE_ORDER, ReminderStateOf } from "../Lib/ReminderRules";
 import { AsHref, Links } from "../Lib/Screens";
 import { Toast } from "../Lib/Toast";
 import { VehicleName } from "../Lib/VehicleRules";
+import { GetDocuments } from "../Services/DocumentServices";
+import { GetSpecs } from "../Services/SpecServices";
 import { GetFuelLogs } from "../Services/FuelServices";
 import { GetFollowUps, GetInspections } from "../Services/InspectionServices";
 import { GetMaintenance } from "../Services/MaintenanceServices";
@@ -38,6 +42,8 @@ export const useVehicle = (vehicleId: number | null) => {
     const [inspections, setInspections] = useState<Inspection[]>([]);
     const [followUps, setFollowUps] = useState<FollowUp[]>([]);
     const [fuel, setFuel] = useState<FuelLog[]>([]);
+    const [documents, setDocuments] = useState<VehicleDocument[]>([]);
+    const [specs, setSpecs] = useState<Spec[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [refreshing, setRefreshing] = useState<boolean>(false);
     const [notFound, setNotFound] = useState<boolean>(false);
@@ -51,14 +57,18 @@ export const useVehicle = (vehicleId: number | null) => {
             setLoading(false);
             return;
         }
-        const [found, history, open, checks, flagged, fills] = await Promise.all([
-            GetVehicle(vehicleId),
-            GetMaintenance(vehicleId),
-            GetReminders(vehicleId),
-            GetInspections(vehicleId),
-            GetFollowUps(vehicleId),
-            GetFuelLogs(vehicleId),
-        ]);
+        const [found, history, open, checks, flagged, fills, papers, reference] = await Promise.all(
+            [
+                GetVehicle(vehicleId),
+                GetMaintenance(vehicleId),
+                GetReminders(vehicleId),
+                GetInspections(vehicleId),
+                GetFollowUps(vehicleId),
+                GetFuelLogs(vehicleId),
+                GetDocuments(vehicleId),
+                GetSpecs(vehicleId),
+            ]
+        );
         setVehicle(found);
         setNotFound(!found);
         setRecords(history);
@@ -72,6 +82,8 @@ export const useVehicle = (vehicleId: number | null) => {
         setInspections(checks);
         setFollowUps(flagged);
         setFuel(fills);
+        setDocuments(papers);
+        setSpecs(reference);
         setLoading(false);
     }, [vehicleId, settings]);
 
@@ -150,6 +162,8 @@ export const useVehicle = (vehicleId: number | null) => {
         inspections,
         followUps,
         fuel,
+        documents,
+        specs,
         loading,
         refreshing,
         notFound,

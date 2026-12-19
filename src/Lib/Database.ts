@@ -107,6 +107,26 @@ const MIGRATIONS: string[] = [
         (OwnerType = 'Maintenance' AND OwnerId NOT IN (SELECT Id FROM MaintenanceRecords))
         OR (OwnerType = 'InspectionItem' AND OwnerId NOT IN (SELECT Id FROM InspectionItems));
     `,
+    `
+    CREATE TABLE Documents (
+        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+        VehicleId INTEGER NOT NULL REFERENCES Vehicles(Id) ON DELETE CASCADE,
+        Title TEXT NOT NULL,
+        Notes TEXT NOT NULL DEFAULT '',
+        ExpiryDate TEXT NULL,
+        CreatedAt TEXT NOT NULL
+    );
+    CREATE INDEX IX_Documents_VehicleId ON Documents(VehicleId);
+
+    CREATE TABLE Specs (
+        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+        VehicleId INTEGER NOT NULL REFERENCES Vehicles(Id) ON DELETE CASCADE,
+        Name TEXT NOT NULL,
+        Value TEXT NOT NULL DEFAULT '',
+        SortOrder INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IX_Specs_VehicleId ON Specs(VehicleId);
+    `,
 ];
 
 /** The schema this version of the app uses; a backup from a later one can't be restored. */

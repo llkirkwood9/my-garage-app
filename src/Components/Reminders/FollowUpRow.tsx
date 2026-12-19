@@ -11,13 +11,14 @@ type Props = {
     followUp: FollowUp;
     showVehicle?: boolean;
     onPress: () => void;
+    onLogRepair: () => void;
     onResolve: () => void;
 };
 
 /**
  * A yellow or red inspection item waiting to be dealt with. Tap it to open the inspection.
  */
-const FollowUpRow = ({ followUp, showVehicle = false, onPress, onResolve }: Props) => {
+const FollowUpRow = ({ followUp, showVehicle = false, onPress, onLogRepair, onResolve }: Props) => {
     const look = STATUS_LOOKS[followUp.status ?? "Yellow"];
     return (
         <Card onPress={onPress} label={followUp.name} className="flex-row items-center gap-3">
@@ -48,6 +49,12 @@ const FollowUpRow = ({ followUp, showVehicle = false, onPress, onResolve }: Prop
                     </Text>
                 ) : null}
             </View>
+            <Button
+                icon="fa-solid fa-wrench"
+                title="Log repair"
+                onClick={onLogRepair}
+                className="bg-zinc-600 px-4 dark:bg-zinc-600"
+            />
             <Button
                 icon="fa-solid fa-check"
                 title="Mark dealt with"

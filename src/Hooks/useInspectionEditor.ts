@@ -126,6 +126,34 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
     }, [load]);
 
     /**
+     * Picks up items marked dealt with elsewhere, by logging their repair, without touching
+     * anything else being edited - or saving here would undo it.
+     */
+    const refreshResolved = async () => {
+        if (!inspectionId || initial === null) return;
+        const saved = await GetInspection(inspectionId);
+        const before = JSON.parse(initial) as InspectionForm;
+        const changed = new Map<number, string | null>();
+        for (const item of saved?.items ?? []) {
+            const known = before.items.find((i) => i.id === item.id);
+            const resolvedAt = item.resolvedAt ?? null;
+            if (known && resolvedAt !== (known.resolvedAt ?? null))
+                changed.set(item.id!, resolvedAt);
+        }
+        if (changed.size === 0) return;
+        const apply = (current: InspectionForm): InspectionForm => ({
+            ...current,
+            items: current.items.map((item) =>
+                item.id && changed.has(item.id)
+                    ? { ...item, resolvedAt: changed.get(item.id) }
+                    : item
+            ),
+        });
+        setForm(apply);
+        setInitial(JSON.stringify(apply(before)));
+    };
+
+    /**
      * Changes one of the inspection's own fields.
      * @param field The field.
      * @param value Its new value.
@@ -331,6 +359,7 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
         unsavedChanges,
         isNew: !inspectionId,
         settings,
+        refreshResolved,
         setField,
         setItem,
         setStatus,

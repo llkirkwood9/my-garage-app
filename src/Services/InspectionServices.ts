@@ -129,6 +129,29 @@ export const GetInspection = async (id: number): Promise<Inspection | null> =>
     );
 
 /**
+ * One item off an inspection, without its photos.
+ * @param itemId The item.
+ * @param vehicleId The vehicle it must belong to.
+ * @returns The item, or null when it doesn't exist or can't be read.
+ */
+export const GetInspectionItem = async (
+    itemId: number,
+    vehicleId: number
+): Promise<InspectionItem | null> =>
+    CallDb(
+        async () => {
+            const row = await DB().getFirstAsync<ItemRow>(
+                `SELECT it.* FROM InspectionItems it JOIN Inspections i ON i.Id = it.InspectionId
+                 WHERE it.Id = ? AND i.VehicleId = ?`,
+                [itemId, vehicleId]
+            );
+            return row ? ToItem(row) : null;
+        },
+        null,
+        "The inspection item couldn't be loaded."
+    );
+
+/**
  * Yellow and red items still waiting to be dealt with.
  * @param vehicleId Only this vehicle's, when given.
  * @returns The follow-ups; empty on failure.

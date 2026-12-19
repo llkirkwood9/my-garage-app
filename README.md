@@ -14,7 +14,12 @@ SQLite for data, the app's document folder for photos. There is no server and no
 - **Inspections** from an editable standard checklist, each item Green / Yellow / Red / N/A with
   notes and photos. Yellow and red items get a follow-up reminder (defaults 30 / 7 days, set in
   Settings, overridable per item) until marked dealt with or re-checked by a later inspection.
-- **Local notifications**: a heads-up before and on each due date, inspection follow-ups, and an
+- **Log repair** on a yellow or red item opens a maintenance record with its name and notes, and marks
+  it dealt with once saved.
+- **Service schedule**: tick common services to add repeating reminders, with editable intervals.
+- **Documents** such as insurance and registration, with photos and an optional expiry date.
+- **Specs & parts**: a reference list of oil, tires, filters and anything else.
+- **Local notifications**: a heads-up before and on each due date, inspection follow-ups, document expiry, and an
   alert when a logged odometer reading reaches a mileage reminder. Tapping one opens the vehicle or
   inspection.
 - **Printing**: a vehicle's maintenance history, a single record, or an inspection, with or without
