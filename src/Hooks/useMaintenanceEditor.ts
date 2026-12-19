@@ -19,6 +19,7 @@ import {
     SaveMaintenance,
 } from "../Services/MaintenanceServices";
 import { GetVehicle } from "../Services/VehicleServices";
+import { useUnsavedChanges } from "./UseUnsavedChanges";
 
 /** The record as typed: numbers are kept as text until saved. */
 export type MaintenanceForm = {
@@ -55,9 +56,21 @@ export const useMaintenanceEditor = (vehicleId: number | null, recordId: number 
     const [form, setForm] = useState<MaintenanceForm>(EMPTY);
     const [loading, setLoading] = useState<boolean>(true);
     const [saving, setSaving] = useState<boolean>(false);
+    const [initial, setInitial] = useState<string | null>(null);
     const [notFound, setNotFound] = useState<boolean>(false);
     // Photos added since the screen opened and not saved yet; removing one deletes its file.
     const unsaved = useRef<Set<string>>(new Set());
+
+    const unsavedChanges = useUnsavedChanges(initial !== null && JSON.stringify(form) !== initial);
+
+    /**
+     * Starts the form off; anything different from this counts as unsaved.
+     * @param start The form as loaded.
+     */
+    const begin = (start: MaintenanceForm) => {
+        setForm(start);
+        setInitial(JSON.stringify(start));
+    };
 
     /**
      * Reads the vehicle and, for an existing record, the record.
@@ -71,7 +84,7 @@ export const useMaintenanceEditor = (vehicleId: number | null, recordId: number 
         const found = await GetVehicle(vehicleId);
         setVehicle(found);
         if (!recordId) {
-            setForm({ ...EMPTY, serviceDate: Today(), odometer: NumberInput(found?.odometer) });
+            begin({ ...EMPTY, serviceDate: Today(), odometer: NumberInput(found?.odometer) });
             setNotFound(!found);
             setLoading(false);
             return;
@@ -80,7 +93,7 @@ export const useMaintenanceEditor = (vehicleId: number | null, recordId: number 
         if (!record || record.vehicleId !== vehicleId) {
             setNotFound(true);
         } else {
-            setForm({
+            begin({
                 title: record.title ?? "",
                 category: record.category ?? "",
                 serviceDate: record.serviceDate ?? Today(),
@@ -162,6 +175,7 @@ export const useMaintenanceEditor = (vehicleId: number | null, recordId: number 
         setSaving(false);
         if (!saved) return false;
         unsaved.current.clear();
+        unsavedChanges.allowLeaving();
         Toast.Success(recordId ? "Record saved." : "Maintenance logged.");
         if (router.canGoBack()) router.back();
         else router.replace(AsHref(Links.vehicle(vehicleId)));
@@ -174,6 +188,7 @@ export const useMaintenanceEditor = (vehicleId: number | null, recordId: number 
      */
     const deleteRecord = async (): Promise<boolean> => {
         if (!recordId || !(await DeleteMaintenance(recordId))) return false;
+        unsavedChanges.allowLeaving();
         Toast.Success("Record deleted.");
         if (router.canGoBack()) router.back();
         else if (vehicleId) router.replace(AsHref(Links.vehicle(vehicleId)));
@@ -216,6 +231,7 @@ export const useMaintenanceEditor = (vehicleId: number | null, recordId: number 
         loading,
         saving,
         notFound,
+        unsavedChanges,
         isNew: !recordId,
         settings,
         setField,

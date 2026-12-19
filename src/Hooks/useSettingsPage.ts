@@ -5,8 +5,10 @@ import type { Settings } from "../Models/Settings";
 import { Rejected } from "../Lib/CallDb";
 import { NumberInput, ParseWholeNumber } from "../Lib/Format";
 import { NotificationsAllowed } from "../Lib/Notifications";
-import { ValidateSettings, WriteSettings } from "../Lib/SettingsStore";
+import type { OpenBackup } from "../Lib/Backup";
+import { ReadSettings, ValidateSettings, WriteSettings } from "../Lib/SettingsStore";
 import { Toast } from "../Lib/Toast";
+import { CreateBackup, PickBackup, RestoreBackup } from "../Services/BackupServices";
 import {
     GetScheduledCount,
     SendTestNotification,
@@ -18,17 +20,26 @@ type NumberFields =
     "yellowFollowUpDays" | "redFollowUpDays" | "reminderLeadDays" | "reminderLeadDistance";
 
 /**
+ * The number settings as their fields show them.
+ * @param settings The settings.
+ * @returns Each field's text.
+ */
+const ToNumbers = (settings: Settings): Record<NumberFields, string> => ({
+    yellowFollowUpDays: NumberInput(settings.yellowFollowUpDays),
+    redFollowUpDays: NumberInput(settings.redFollowUpDays),
+    reminderLeadDays: NumberInput(settings.reminderLeadDays),
+    reminderLeadDistance: NumberInput(settings.reminderLeadDistance),
+});
+
+/**
  * The settings screen: follow-up and reminder timing, units, theme, and notification status.
  * @returns The form and its actions.
  */
 export const useSettingsPage = () => {
     const settings = useSettings();
-    const [numbers, setNumbers] = useState<Record<NumberFields, string>>({
-        yellowFollowUpDays: NumberInput(settings.yellowFollowUpDays),
-        redFollowUpDays: NumberInput(settings.redFollowUpDays),
-        reminderLeadDays: NumberInput(settings.reminderLeadDays),
-        reminderLeadDistance: NumberInput(settings.reminderLeadDistance),
-    });
+    const [numbers, setNumbers] = useState<Record<NumberFields, string>>(() => ToNumbers(settings));
+    const [busy, setBusy] = useState<"backup" | "restore" | null>(null);
+    const [backup, setBackup] = useState<OpenBackup | null>(null);
     const [allowed, setAllowed] = useState<boolean | null>(null);
     const [scheduled, setScheduled] = useState<number | null>(null);
 
@@ -117,6 +128,47 @@ export const useSettingsPage = () => {
         await loadStatus();
     };
 
+    /**
+     * Makes a backup and hands it to the share sheet, or downloads it in a browser.
+     */
+    const backUp = async () => {
+        setBusy("backup");
+        await CreateBackup();
+        setBusy(null);
+    };
+
+    /**
+     * Picks a backup to restore; nothing changes until it is confirmed.
+     */
+    const pickBackup = async () => {
+        setBusy("restore");
+        setBackup(await PickBackup());
+        setBusy(null);
+    };
+
+    /**
+     * Replaces everything with the picked backup.
+     */
+    const restore = async () => {
+        if (!backup) return;
+        setBackup(null);
+        setBusy("restore");
+        if (await RestoreBackup(backup)) {
+            setNumbers(ToNumbers(ReadSettings()));
+            Toast.Success("Backup restored.");
+        }
+        await loadStatus();
+        setBusy(null);
+    };
+
+    /**
+     * Puts the picked backup down without restoring it.
+     */
+    const cancelRestore = () => {
+        backup?.close();
+        setBackup(null);
+    };
+
     return {
         settings,
         numbers,
@@ -128,5 +180,11 @@ export const useSettingsPage = () => {
         enableNotifications,
         sendTest,
         resync,
+        busy,
+        backup,
+        backUp,
+        pickBackup,
+        restore,
+        cancelRestore,
     };
 };

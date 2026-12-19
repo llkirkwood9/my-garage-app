@@ -40,16 +40,16 @@ export const PrintPage = async (
         folder.create({ intermediates: true });
         const name = title.replace(/[^a-z0-9-]+/gi, "-").replace(/^-|-$/g, "") || "report";
         const file = new File(folder, `${name}.pdf`);
-        new File(uri).move(file);
+        await new File(uri).move(file);
         await Sharing.shareAsync(file.uri, {
             mimeType: "application/pdf",
             UTI: "com.adobe.pdf",
             dialogTitle: title,
         });
     } catch (error) {
-        // Closing the print dialog without printing rejects on iOS; only report real failures.
-        const message = String(error);
-        if (/cancel/i.test(message)) return;
+        // Closing the print dialog without printing rejects on iOS ("Printing did not complete");
+        // only report real failures.
+        if (/cancel|did not complete/i.test(String(error))) return;
         console.error("Printing failed", error);
         Toast.Error("The report couldn't be made. Try again.");
     }

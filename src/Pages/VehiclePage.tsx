@@ -19,15 +19,21 @@ import ListSkeleton from "../Components/Elements/ListSkeleton";
 import Page from "../Components/Elements/Page";
 import SectionHeader from "../Components/Elements/SectionHeader";
 import SegmentedControl from "../Components/Elements/SegmentedControl";
+import StatCard from "../Components/Elements/StatCard";
 import Text from "../Components/Elements/Text";
+import TextField from "../Components/Elements/TextField";
 import { useRefreshOnFocus } from "../Hooks/UseRefreshOnFocus";
 import { useVehicle } from "../Hooks/useVehicle";
 import type { Reminder } from "../Models/Reminder";
 import { FormatCurrency, FormatDistance } from "../Lib/Format";
-import { TotalCost } from "../Lib/MaintenanceRules";
+import { AverageEconomy, FormatEconomy } from "../Lib/FuelRules";
+import { SearchMaintenance, TotalCost } from "../Lib/MaintenanceRules";
 import { AsHref, Links, NEW_ID, Screens } from "../Lib/Screens";
 import { VehicleDescription, VehicleName } from "../Lib/VehicleRules";
 import NotFoundPage from "./NotFoundPage";
+
+/** The search box appears once the history is longer than a screen. */
+const SEARCH_FROM = 5;
 
 type Section = "maintenance" | "reminders" | "inspections";
 
@@ -45,6 +51,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
         reminders,
         inspections,
         followUps,
+        fuel,
         loading,
         refreshing,
         notFound,
@@ -63,6 +70,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
     useRefreshOnFocus(load);
 
     const [section, setSection] = useState<Section>("maintenance");
+    const [search, setSearch] = useState<string>("");
     const [editing, setEditing] = useState<boolean>(false);
     const [logging, setLogging] = useState<boolean>(false);
     const [printing, setPrinting] = useState<boolean>(false);
@@ -74,6 +82,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
     const unit = settings.distanceUnit;
     const name = VehicleName(vehicle);
     const description = vehicle ? VehicleDescription(vehicle) : "";
+    const shown = records.length > SEARCH_FROM ? SearchMaintenance(records, search) : records;
     const attention = reminders.length + followUps.length;
 
     return (
@@ -146,12 +155,27 @@ const VehiclePage = ({ vehicleId }: Props) => {
                         </View>
                     </Card>
 
+                    <View className="flex-row gap-3">
+                        <StatCard
+                            icon="fa-solid fa-gas-pump"
+                            label={Screens.fuel.title}
+                            value={FormatEconomy(AverageEconomy(fuel), unit) || "Log"}
+                            onPress={() => router.push(AsHref(Links.fuel(vehicle.id!)))}
+                        />
+                        <StatCard
+                            icon="fa-solid fa-chart-simple"
+                            label={Screens.costs.title}
+                            value={FormatCurrency(TotalCost(records) + TotalCost(fuel))}
+                            onPress={() => router.push(AsHref(Links.costs(vehicle.id!)))}
+                        />
+                    </View>
+
                     <SegmentedControl
                         label="Vehicle sections"
                         value={section}
                         onChange={setSection}
                         options={[
-                            { value: "maintenance", label: `Maintenance` },
+                            { value: "maintenance", label: "Maintenance" },
                             {
                                 value: "reminders",
                                 label: attention ? `Reminders (${attention})` : "Reminders",
@@ -191,13 +215,23 @@ const VehiclePage = ({ vehicleId }: Props) => {
                                     </View>
                                 }
                             />
-                            {records.length === 0 ? (
+                            {records.length > SEARCH_FROM && (
+                                <TextField
+                                    label="Search"
+                                    value={search}
+                                    onChange={setSearch}
+                                    autoCapitalize="none"
+                                />
+                            )}
+                            {shown.length === 0 ? (
                                 <EmptyState
                                     icon="fa-solid fa-screwdriver-wrench"
-                                    message="No maintenance logged yet. Log a service with its receipt to start the history."
+                                    message={
+                                        records.length ? "No matches." : "No maintenance logged."
+                                    }
                                 />
                             ) : (
-                                records.map((record) => (
+                                shown.map((record) => (
                                     <MaintenanceRow
                                         key={record.id}
                                         record={record}
@@ -226,10 +260,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
                                 }
                             />
                             {reminders.length === 0 ? (
-                                <EmptyState
-                                    icon="fa-solid fa-bell"
-                                    message="No reminders. Add one for the next oil change, tire rotation or registration."
-                                />
+                                <EmptyState icon="fa-solid fa-bell" message="No reminders." />
                             ) : (
                                 reminders.map((reminder) => (
                                     <ReminderRow
@@ -288,7 +319,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
                             {inspections.length === 0 ? (
                                 <EmptyState
                                     icon="fa-solid fa-clipboard-list"
-                                    message="No inspections yet. Walk round the vehicle and mark each item green, yellow or red."
+                                    message="No inspections."
                                 />
                             ) : (
                                 inspections.map((inspection) => (

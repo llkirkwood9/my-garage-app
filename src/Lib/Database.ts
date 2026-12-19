@@ -85,7 +85,32 @@ const MIGRATIONS: string[] = [
     );
     CREATE INDEX IX_Attachments_Owner ON Attachments(OwnerType, OwnerId);
     `,
+    // Deletes on a phone used to leave a vehicle's or inspection's rows behind; they go here.
+    `
+    CREATE TABLE FuelLogs (
+        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+        VehicleId INTEGER NOT NULL REFERENCES Vehicles(Id) ON DELETE CASCADE,
+        FillDate TEXT NOT NULL,
+        Odometer INTEGER NOT NULL,
+        VolumeMilli INTEGER NOT NULL,
+        CostCents INTEGER NULL,
+        FullTank INTEGER NOT NULL DEFAULT 1,
+        CreatedAt TEXT NOT NULL
+    );
+    CREATE INDEX IX_FuelLogs_VehicleId ON FuelLogs(VehicleId);
+
+    DELETE FROM MaintenanceRecords WHERE VehicleId NOT IN (SELECT Id FROM Vehicles);
+    DELETE FROM Reminders WHERE VehicleId NOT IN (SELECT Id FROM Vehicles);
+    DELETE FROM Inspections WHERE VehicleId NOT IN (SELECT Id FROM Vehicles);
+    DELETE FROM InspectionItems WHERE InspectionId NOT IN (SELECT Id FROM Inspections);
+    DELETE FROM Attachments WHERE
+        (OwnerType = 'Maintenance' AND OwnerId NOT IN (SELECT Id FROM MaintenanceRecords))
+        OR (OwnerType = 'InspectionItem' AND OwnerId NOT IN (SELECT Id FROM InspectionItems));
+    `,
 ];
+
+/** The schema this version of the app uses; a backup from a later one can't be restored. */
+export const SCHEMA_VERSION = MIGRATIONS.length;
 
 const DATABASE_NAME = "my-garage.db";
 
@@ -127,7 +152,12 @@ export const RunInTransaction = async (
         await database.withTransactionAsync(() => task(database));
         return;
     }
-    await database.withExclusiveTransactionAsync(task);
+    await database.withExclusiveTransactionAsync(async (txn) => {
+        // Foreign keys are off on a new connection and can't be turned on inside a transaction, so
+        // step out of the empty one to do it. Without them, deletes don't cascade.
+        await txn.execAsync("COMMIT; PRAGMA foreign_keys = ON; BEGIN;");
+        await task(txn);
+    });
 };
 
 /**

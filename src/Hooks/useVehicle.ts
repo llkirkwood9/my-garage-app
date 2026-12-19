@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useSettings } from "../Context/SettingsContext";
 import type { FollowUp, Inspection } from "../Models/Inspection";
+import type { FuelLog } from "../Models/FuelLog";
 import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
 import type { Reminder } from "../Models/Reminder";
 import type { Vehicle } from "../Models/Vehicle";
@@ -12,6 +13,7 @@ import { STATE_ORDER, ReminderStateOf } from "../Lib/ReminderRules";
 import { AsHref, Links } from "../Lib/Screens";
 import { Toast } from "../Lib/Toast";
 import { VehicleName } from "../Lib/VehicleRules";
+import { GetFuelLogs } from "../Services/FuelServices";
 import { GetFollowUps, GetInspections } from "../Services/InspectionServices";
 import { GetMaintenance } from "../Services/MaintenanceServices";
 import { GetReminders } from "../Services/ReminderServices";
@@ -35,6 +37,7 @@ export const useVehicle = (vehicleId: number | null) => {
     const [reminders, setReminders] = useState<Reminder[]>([]);
     const [inspections, setInspections] = useState<Inspection[]>([]);
     const [followUps, setFollowUps] = useState<FollowUp[]>([]);
+    const [fuel, setFuel] = useState<FuelLog[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [refreshing, setRefreshing] = useState<boolean>(false);
     const [notFound, setNotFound] = useState<boolean>(false);
@@ -48,12 +51,13 @@ export const useVehicle = (vehicleId: number | null) => {
             setLoading(false);
             return;
         }
-        const [found, history, open, checks, flagged] = await Promise.all([
+        const [found, history, open, checks, flagged, fills] = await Promise.all([
             GetVehicle(vehicleId),
             GetMaintenance(vehicleId),
             GetReminders(vehicleId),
             GetInspections(vehicleId),
             GetFollowUps(vehicleId),
+            GetFuelLogs(vehicleId),
         ]);
         setVehicle(found);
         setNotFound(!found);
@@ -67,6 +71,7 @@ export const useVehicle = (vehicleId: number | null) => {
         );
         setInspections(checks);
         setFollowUps(flagged);
+        setFuel(fills);
         setLoading(false);
     }, [vehicleId, settings]);
 
@@ -144,6 +149,7 @@ export const useVehicle = (vehicleId: number | null) => {
         reminders,
         inspections,
         followUps,
+        fuel,
         loading,
         refreshing,
         notFound,

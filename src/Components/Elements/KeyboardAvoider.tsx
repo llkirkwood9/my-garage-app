@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Keyboard, LayoutAnimation, Platform, View } from "react-native";
-import type { KeyboardEvent, StyleProp, ViewStyle } from "react-native";
+import type { HostInstance, KeyboardEvent, StyleProp, ViewStyle } from "react-native";
 import { cx } from "../../Lib/ClassNames";
 
 type Props = {
@@ -25,7 +25,7 @@ type Props = {
  * field being typed in stays in view.
  */
 const KeyboardAvoider = ({ children, className = "", style, ios = false }: Props) => {
-    const ref = useRef<View>(null);
+    const ref = useRef<HostInstance>(null);
     const [covered, setCovered] = useState<number>(0);
     const enabled = Platform.OS === "android" || (ios && Platform.OS === "ios");
 

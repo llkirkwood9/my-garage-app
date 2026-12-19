@@ -8,6 +8,8 @@ export const Screens = {
     vehicle: { title: "Vehicle" },
     maintenance: { title: "Maintenance" },
     inspection: { title: "Inspection" },
+    fuel: { title: "Fuel" },
+    costs: { title: "Costs" },
 };
 
 /** The id used in a link for a record that hasn't been saved yet. */
@@ -40,6 +42,18 @@ export const Links = {
      */
     inspection: (vehicleId: number, inspectionId: number | typeof NEW_ID) =>
         `/vehicles/${vehicleId}/inspections/${inspectionId}`,
+    /**
+     * A vehicle's fuel log.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    fuel: (vehicleId: number) => `/vehicles/${vehicleId}/fuel`,
+    /**
+     * What a vehicle has cost.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    costs: (vehicleId: number) => `/vehicles/${vehicleId}/costs`,
 };
 
 /**

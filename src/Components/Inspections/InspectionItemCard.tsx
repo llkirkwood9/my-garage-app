@@ -139,7 +139,6 @@ const InspectionItemCard = ({
                             </View>
                             <ToggleRow
                                 label="Dealt with"
-                                hint="Stops the follow-up reminder."
                                 value={Boolean(item.resolvedAt)}
                                 onChange={(resolved) =>
                                     onChange({ resolvedAt: resolved ? Today() : null })

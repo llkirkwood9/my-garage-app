@@ -39,7 +39,7 @@ const GaragePage = () => {
             ) : vehicles.length === 0 ? (
                 <EmptyState
                     icon="fa-solid fa-warehouse"
-                    message="Your garage is empty. Add a vehicle to start tracking its maintenance, reminders and inspections."
+                    message="No vehicles yet."
                     action={
                         <Button
                             text="Add vehicle"

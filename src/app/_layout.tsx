@@ -60,6 +60,8 @@ const Shell = () => {
         route: { name: string; params?: object };
     }) => ({
         headerShown: true,
+        // iOS 26 headers are see-through by default; a solid one keeps the page starting below it.
+        headerTransparent: false,
         headerBackTitle: "Back",
         headerLeft:
             Platform.OS === "web" && !navigation.canGoBack()
@@ -88,6 +90,8 @@ const Shell = () => {
                         name="vehicles/[vehicleId]/inspections/[inspectionId]"
                         options={pushed}
                     />
+                    <Stack.Screen name="vehicles/[vehicleId]/fuel" options={pushed} />
+                    <Stack.Screen name="vehicles/[vehicleId]/costs" options={pushed} />
                     <Stack.Screen name="+not-found" options={pushed} />
                 </Stack>
                 <ToastHost />

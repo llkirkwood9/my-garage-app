@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { Platform } from "react-native";
 import Button from "../Elements/Button";
 import Modal from "../Elements/Modal";
-import Text from "../Elements/Text";
 import ToggleRow from "../Elements/ToggleRow";
 import type { PrintAction } from "../../Lib/Print";
 
@@ -56,19 +55,7 @@ const PrintModal = ({ title, onPrint, onClose }: Props) => {
                 </>
             }
         >
-            <View className="gap-3">
-                <ToggleRow
-                    label="Include photos"
-                    hint="Receipts and inspection photos, printed under each entry."
-                    value={includePhotos}
-                    onChange={setIncludePhotos}
-                />
-                <Text className="text-sm text-zinc-500 dark:text-zinc-400">
-                    {web
-                        ? "To keep a PDF, choose Save as PDF as the printer."
-                        : "Share PDF saves the report to Files or sends it by email or message."}
-                </Text>
-            </View>
+            <ToggleRow label="Include photos" value={includePhotos} onChange={setIncludePhotos} />
         </Modal>
     );
 };

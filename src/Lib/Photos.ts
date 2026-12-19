@@ -84,7 +84,7 @@ const KeepPhoto = async (asset: ImagePicker.ImagePickerAsset): Promise<string> =
         return name;
     }
     const source = new File(saved.uri);
-    source.move(new File(PhotoFolder(), name));
+    await source.move(new File(PhotoFolder(), name));
     return name;
 };
 
@@ -161,6 +161,51 @@ export const DeleteUnusedPhotos = (inUse: Set<string>): void => {
     } catch (error) {
         console.warn("Tidying photos failed", error);
     }
+};
+
+/**
+ * How big a kept photo is.
+ * @param fileName The name kept in the database.
+ * @returns Its size in bytes; 0 when it is missing.
+ */
+export const PhotoSize = async (fileName: string): Promise<number> => {
+    if (!web) {
+        const file = new File(PhotoFolder(), fileName);
+        return file.exists ? file.size : 0;
+    }
+    return (await PhotoBytes(fileName)).length;
+};
+
+/**
+ * A kept photo's contents, for a backup.
+ * @param fileName The name kept in the database.
+ * @returns The bytes; empty when it is missing in a browser.
+ */
+export const PhotoBytes = async (fileName: string): Promise<Uint8Array<ArrayBuffer>> => {
+    if (!web) return new File(PhotoFolder(), fileName).bytes();
+    const uri = WebPhotoUri(fileName);
+    if (!uri) return new Uint8Array(0);
+    return new Uint8Array(await (await fetch(uri)).arrayBuffer());
+};
+
+/**
+ * Keeps a photo from a backup under its old name. One already here is left alone: names are never
+ * reused, so it is the same photo.
+ * @param fileName The name the database will refer to.
+ * @param bytes The image.
+ */
+export const RestorePhoto = async (
+    fileName: string,
+    bytes: Uint8Array<ArrayBuffer>
+): Promise<void> => {
+    if ((await PhotoSize(fileName)) === bytes.length) return;
+    if (web) {
+        await SaveWebPhoto(fileName, new Blob([bytes], { type: "image/jpeg" }));
+        return;
+    }
+    const file = new File(PhotoFolder(), fileName);
+    file.create({ overwrite: true });
+    await file.write(bytes);
 };
 
 /**

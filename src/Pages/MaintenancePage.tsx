@@ -36,6 +36,7 @@ const MaintenancePage = ({ vehicleId, recordId }: Props) => {
         loading,
         saving,
         notFound,
+        unsavedChanges,
         isNew,
         settings,
         setField,
@@ -174,6 +175,17 @@ const MaintenancePage = ({ vehicleId, recordId }: Props) => {
                 </>
             )}
 
+            {unsavedChanges.confirming && (
+                <ConfirmationModal
+                    title="Discard changes?"
+                    message="Your changes haven't been saved."
+                    confirmText="Discard"
+                    cancelText="Keep editing"
+                    destructive
+                    onConfirm={unsavedChanges.discard}
+                    onCancel={unsavedChanges.keepEditing}
+                />
+            )}
             {confirmDelete && (
                 <ConfirmationModal
                     title="Delete record?"

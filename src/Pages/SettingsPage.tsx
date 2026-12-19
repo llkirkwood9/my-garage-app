@@ -1,6 +1,7 @@
 import { Platform, View } from "react-native";
 import Button from "../Components/Elements/Button";
 import Card from "../Components/Elements/Card";
+import ConfirmationModal from "../Components/Elements/ConfirmationModal";
 import Page from "../Components/Elements/Page";
 import PageHeader from "../Components/Elements/PageHeader";
 import SectionHeader from "../Components/Elements/SectionHeader";
@@ -10,14 +11,14 @@ import Text from "../Components/Elements/Text";
 import TextField from "../Components/Elements/TextField";
 import { useSettingsPage } from "../Hooks/useSettingsPage";
 import type { DistanceUnit, ThemeChoice } from "../Models/Settings";
-import { FormatHour } from "../Lib/Format";
+import { FormatHour, FormatShortDate } from "../Lib/Format";
 import { Screens } from "../Lib/Screens";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: FormatHour(hour) }));
 
 /**
- * The settings tab: when inspection follow-ups and reminders notify, units, theme, and whether
- * notifications are on.
+ * The settings tab: when inspection follow-ups and reminders notify, units, theme, whether
+ * notifications are on, and backups.
  */
 const SettingsPage = () => {
     const {
@@ -31,29 +32,28 @@ const SettingsPage = () => {
         enableNotifications,
         sendTest,
         resync,
+        busy,
+        backup,
+        backUp,
+        pickBackup,
+        restore,
+        cancelRestore,
     } = useSettingsPage();
 
     return (
         <Page>
             <PageHeader title={Screens.settings.title} />
 
-            <View className="gap-2">
-                <SectionHeader title="Notifications" />
-                {Platform.OS === "web" ? (
-                    <Card>
-                        <Text className="text-sm text-zinc-600 dark:text-zinc-300">
-                            Notifications come from the phone app. In the browser, reminders and
-                            follow-ups show on the Reminders tab.
-                        </Text>
-                    </Card>
-                ) : (
+            {Platform.OS !== "web" && (
+                <View className="gap-2">
+                    <SectionHeader title="Notifications" />
                     <Card className="gap-3">
                         <Text className="text-sm text-zinc-600 dark:text-zinc-300">
                             {allowed === null
                                 ? "Checking..."
                                 : allowed
-                                  ? `Notifications are on. ${scheduled ?? 0} scheduled.`
-                                  : "Notifications are off, so reminders only show inside the app."}
+                                  ? `On · ${scheduled ?? 0} scheduled`
+                                  : "Off"}
                         </Text>
                         <View className="flex-row flex-wrap gap-2">
                             {allowed === false && (
@@ -87,16 +87,12 @@ const SettingsPage = () => {
                             onChange={(notifyHour) => save({ notifyHour })}
                         />
                     </Card>
-                )}
-            </View>
+                </View>
+            )}
 
             <View className="gap-2">
                 <SectionHeader title="Inspection follow-ups" />
                 <Card className="gap-3">
-                    <Text className="text-sm text-zinc-600 dark:text-zinc-300">
-                        Days after an inspection before a yellow or red item reminds you. Each item
-                        can override this.
-                    </Text>
                     <View className="flex-row gap-3">
                         <TextField
                             label="Yellow (days)"
@@ -115,9 +111,6 @@ const SettingsPage = () => {
                             className="flex-1"
                         />
                     </View>
-                    <Text className="text-xs text-zinc-500 dark:text-zinc-400">
-                        Changes apply to inspections saved from now on.
-                    </Text>
                 </Card>
             </View>
 
@@ -142,11 +135,6 @@ const SettingsPage = () => {
                             className="flex-1"
                         />
                     </View>
-                    <Text className="text-xs text-zinc-500 dark:text-zinc-400">
-                        A reminder counts as due soon this far ahead, and notifies then and again
-                        when it&apos;s due. Mileage reminders notify when you log an odometer
-                        reading that reaches them.
-                    </Text>
                 </Card>
             </View>
 
@@ -181,9 +169,38 @@ const SettingsPage = () => {
                 </Card>
             </View>
 
-            <Text className="text-center text-xs text-zinc-500 dark:text-zinc-400">
-                Everything is stored on this device only.
-            </Text>
+            <View className="gap-2">
+                <SectionHeader title="Backup" />
+                <Card className="flex-row gap-2">
+                    <Button
+                        text="Back up"
+                        icon="fa-solid fa-upload"
+                        onClick={backUp}
+                        loading={busy === "backup"}
+                        disabled={busy !== null}
+                        className="flex-1"
+                    />
+                    <Button
+                        text="Restore"
+                        icon="fa-solid fa-download"
+                        onClick={pickBackup}
+                        loading={busy === "restore"}
+                        disabled={busy !== null}
+                        className="flex-1 bg-zinc-600 dark:bg-zinc-600"
+                    />
+                </Card>
+            </View>
+
+            {backup && (
+                <ConfirmationModal
+                    title="Replace everything?"
+                    message={`Everything in My Garage will be replaced by the backup from ${FormatShortDate(backup.data.date)} (${backup.vehicleCount} vehicle${backup.vehicleCount === 1 ? "" : "s"}).`}
+                    confirmText="Replace"
+                    destructive
+                    onConfirm={restore}
+                    onCancel={cancelRestore}
+                />
+            )}
         </Page>
     );
 };

@@ -162,9 +162,6 @@ const ReminderFormModal = ({ reminder, vehicles, unit, onSave, onDelete, onClose
                             : undefined
                     }
                 />
-                <Text className="text-xs text-zinc-500 dark:text-zinc-400">
-                    With both, it&apos;s due at whichever comes first.
-                </Text>
 
                 <View className="flex-row gap-3">
                     <TextField

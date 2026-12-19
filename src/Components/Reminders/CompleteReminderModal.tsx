@@ -121,12 +121,7 @@ const CompleteReminderModal = ({ reminder, unit, onComplete, onClose }: Props) =
                         className="flex-1"
                     />
                 </View>
-                <ToggleRow
-                    label="Add to maintenance history"
-                    hint="Opens the new record afterwards so you can attach the receipt."
-                    value={log}
-                    onChange={setLog}
-                />
+                <ToggleRow label="Add to maintenance history" value={log} onChange={setLog} />
                 {log && (
                     <View className="flex-row gap-3">
                         <TextField

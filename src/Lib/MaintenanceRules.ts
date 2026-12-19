@@ -52,9 +52,28 @@ export const ValidateMaintenance = (record: MaintenanceRecord): string | null =>
 };
 
 /**
- * The total spent on a list of records.
+ * The records matching a search of their service, category, shop and notes.
+ * @param records The records.
+ * @param search What was typed; blank matches everything.
+ * @returns The matches, in the same order.
+ */
+export const SearchMaintenance = (
+    records: MaintenanceRecord[],
+    search: string
+): MaintenanceRecord[] => {
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    return records.filter((record) => {
+        const text = [record.title, record.category, record.shop, record.notes]
+            .join(" ")
+            .toLowerCase();
+        return words.every((word) => text.includes(word));
+    });
+};
+
+/**
+ * The total spent on a list of maintenance records or fill-ups.
  * @param records The records.
  * @returns Cents.
  */
-export const TotalCost = (records: MaintenanceRecord[]): number =>
+export const TotalCost = (records: { costCents?: number | null }[]): number =>
     records.reduce((sum, record) => sum + (record.costCents ?? 0), 0);

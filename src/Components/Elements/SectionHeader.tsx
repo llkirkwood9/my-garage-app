@@ -20,7 +20,9 @@ const SectionHeader = ({ title, detail, actions, className = "" }: Props) => (
             <Text className="text-lg font-semibold" accessibilityRole="header">
                 {title}
             </Text>
-            {detail && <Text className="text-sm text-zinc-500 dark:text-zinc-400">{detail}</Text>}
+            {detail ? (
+                <Text className="text-sm text-zinc-500 dark:text-zinc-400">{detail}</Text>
+            ) : null}
         </View>
         {actions}
     </View>

@@ -34,6 +34,8 @@ export const ConfigureNotifications = async (): Promise<void> => {
     if (Platform.OS === "android") {
         await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
             name: "Maintenance reminders",
+            // The type checker confirms this exists; the lint rule can't read how the package exports it.
+            // eslint-disable-next-line import/namespace
             importance: Notifications.AndroidImportance.HIGH,
         });
     }

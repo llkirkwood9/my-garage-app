@@ -7,6 +7,8 @@ SQLite for data, the app's document folder for photos. There is no server and no
 
 - **Multiple vehicles**, each with a photo, VIN, plate and odometer.
 - **Maintenance history** with category, date, odometer, cost, shop, notes and receipt photos.
+- **Fuel log** with economy (mpg or L/100 km) between full tanks.
+- **Costs** by category, fuel included, for all time, 12 months or this year.
 - **Reminders** due by date, by odometer, or whichever comes first, optionally repeating. Marking one
   done rolls it forward and can log it as maintenance.
 - **Inspections** from an editable standard checklist, each item Green / Yellow / Red / N/A with
@@ -17,19 +19,30 @@ SQLite for data, the app's document folder for photos. There is no server and no
   inspection.
 - **Printing**: a vehicle's maintenance history, a single record, or an inspection, with or without
   photos, to a printer (AirPrint / Android print) or as a shareable PDF.
+- **Backup and restore**: one `.mygarage` file with every record, photo and setting, saved through the
+  share sheet. Restoring replaces what is in the app.
 
 ## Running
 
-The app uses native modules (SQLite, notifications, image picker, print), so it needs a
-development build rather than Expo Go:
+The project is on Expo SDK 58. The quickest way to run it is the Expo Go app, which must support the
+same SDK:
 
 ```powershell
 npm install
+npx expo start --go
+```
+
+Scan the QR code with the phone. Local notifications work in Expo Go, with a warning that remote
+push doesn't (the app doesn't use it). The app's own icon, splash screen and permission messages
+only show in a development build:
+
+```powershell
 npx eas-cli@latest build --profile development --platform ios
 npx expo start
 ```
 
-Or locally on a Mac / with Android Studio: `npx expo run:ios` / `npx expo run:android`.
+Or locally on a Mac / with Android Studio: `npx expo run:ios` / `npx expo run:android`. Make a new
+development build after an SDK upgrade.
 
 ### In a browser
 
@@ -71,6 +84,7 @@ src/Context/     settings
 ```
 
 Schema changes go at the end of `MIGRATIONS` in `src/Lib/Database.ts`; never edit a shipped one.
+A new table also goes in `TABLES` in `src/Services/BackupServices.ts`, or backups will miss it.
 Photos are stored by file name only, because iOS moves the app folder on update.
 
 ## Icon and colours

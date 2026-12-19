@@ -64,7 +64,7 @@ const RemindersPage = () => {
             ) : vehicles.length === 0 ? (
                 <EmptyState
                     icon="fa-solid fa-car"
-                    message="Add a vehicle in the Garage first, then set reminders for it here."
+                    message="Add a vehicle first."
                     action={
                         <Button
                             text="Go to garage"
@@ -75,7 +75,7 @@ const RemindersPage = () => {
             ) : total === 0 && followUps.length === 0 ? (
                 <EmptyState
                     icon="fa-solid fa-bell-slash"
-                    message="Nothing coming due. Add reminders for services by date, mileage, or both."
+                    message="No reminders."
                     action={
                         <Button
                             text="Add reminder"

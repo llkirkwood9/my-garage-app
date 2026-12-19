@@ -17,6 +17,7 @@ import { Toast } from "../Lib/Toast";
 import { VehicleName } from "../Lib/VehicleRules";
 import { DeleteInspection, GetInspection, SaveInspection } from "../Services/InspectionServices";
 import { GetVehicle } from "../Services/VehicleServices";
+import { useUnsavedChanges } from "./UseUnsavedChanges";
 
 /** An item as edited: a key to list it by, and its follow-up days as typed. */
 export type ItemDraft = InspectionItem & {
@@ -65,9 +66,21 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
     });
     const [loading, setLoading] = useState<boolean>(true);
     const [saving, setSaving] = useState<boolean>(false);
+    const [initial, setInitial] = useState<string | null>(null);
     const [notFound, setNotFound] = useState<boolean>(false);
     // Photos added since the screen opened and not saved yet; removing one deletes its file.
     const unsaved = useRef<Set<string>>(new Set());
+
+    const unsavedChanges = useUnsavedChanges(initial !== null && JSON.stringify(form) !== initial);
+
+    /**
+     * Starts the form off; anything different from this counts as unsaved.
+     * @param start The form as loaded.
+     */
+    const begin = (start: InspectionForm) => {
+        setForm(start);
+        setInitial(JSON.stringify(start));
+    };
 
     /**
      * Reads the vehicle and, for an existing inspection, the inspection; a new one starts from the
@@ -82,7 +95,7 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
         const found = await GetVehicle(vehicleId);
         setVehicle(found);
         if (!inspectionId) {
-            setForm({
+            begin({
                 inspectionDate: Today(),
                 odometer: NumberInput(found?.odometer),
                 inspector: "",
@@ -97,7 +110,7 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
         if (!inspection || inspection.vehicleId !== vehicleId) {
             setNotFound(true);
         } else {
-            setForm({
+            begin({
                 inspectionDate: inspection.inspectionDate ?? Today(),
                 odometer: NumberInput(inspection.odometer),
                 inspector: inspection.inspector ?? "",
@@ -267,6 +280,7 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
         setSaving(false);
         if (!saved) return false;
         unsaved.current.clear();
+        unsavedChanges.allowLeaving();
         Toast.Success(inspectionId ? "Inspection saved." : "Inspection logged.");
         if (router.canGoBack()) router.back();
         else router.replace(AsHref(Links.vehicle(vehicleId)));
@@ -279,6 +293,7 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
      */
     const deleteInspection = async (): Promise<boolean> => {
         if (!inspectionId || !(await DeleteInspection(inspectionId))) return false;
+        unsavedChanges.allowLeaving();
         Toast.Success("Inspection deleted.");
         if (router.canGoBack()) router.back();
         else if (vehicleId) router.replace(AsHref(Links.vehicle(vehicleId)));
@@ -313,6 +328,7 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
         loading,
         saving,
         notFound,
+        unsavedChanges,
         isNew: !inspectionId,
         settings,
         setField,
