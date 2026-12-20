@@ -114,7 +114,7 @@ export const useSettingsPage = () => {
      */
     const sendTest = async () => {
         if (await SendTestNotification()) Toast.Info("Test notification sent.");
-        else Toast.Warning("Notifications are off for My Garage.");
+        else Toast.Warning("Notifications are off for Wrenchkeeper.");
         await loadStatus();
     };
 

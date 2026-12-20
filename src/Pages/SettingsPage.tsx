@@ -13,12 +13,13 @@ import { useSettingsPage } from "../Hooks/useSettingsPage";
 import type { DistanceUnit, ThemeChoice } from "../Models/Settings";
 import { FormatHour, FormatShortDate } from "../Lib/Format";
 import { Screens } from "../Lib/Screens";
+import { APP_VERSION } from "../Lib/Version";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: FormatHour(hour) }));
 
 /**
  * The settings tab: when inspection follow-ups and reminders notify, units, theme, whether
- * notifications are on, and backups.
+ * notifications are on, backups, and the app's version.
  */
 const SettingsPage = () => {
     const {
@@ -191,10 +192,14 @@ const SettingsPage = () => {
                 </Card>
             </View>
 
+            <Text className="text-center text-sm text-zinc-500 dark:text-zinc-400">
+                Version {APP_VERSION}
+            </Text>
+
             {backup && (
                 <ConfirmationModal
                     title="Replace everything?"
-                    message={`Everything in My Garage will be replaced by the backup from ${FormatShortDate(backup.data.date)} (${backup.vehicleCount} vehicle${backup.vehicleCount === 1 ? "" : "s"}).`}
+                    message={`Everything in Wrenchkeeper will be replaced by the backup from ${FormatShortDate(backup.data.date)} (${backup.vehicleCount} vehicle${backup.vehicleCount === 1 ? "" : "s"}).`}
                     confirmText="Replace"
                     destructive
                     onConfirm={restore}

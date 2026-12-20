@@ -1,4 +1,4 @@
-# My Garage
+# Wrenchkeeper
 
 A fully local Expo / React Native app for tracking vehicle maintenance. Everything is kept on the device:
 SQLite for data, the app's document folder for photos. There is no server and no account.
@@ -24,8 +24,13 @@ SQLite for data, the app's document folder for photos. There is no server and no
   inspection.
 - **Printing**: a vehicle's maintenance history, a single record, or an inspection, with or without
   photos, to a printer (AirPrint / Android print) or as a shareable PDF.
-- **Backup and restore**: one `.mygarage` file with every record, photo and setting, saved through the
+- **Backup and restore**: one `.wrenchkeeper` file with every record, photo and setting, saved through the
   share sheet. Restoring replaces what is in the app.
+
+## Version
+
+`YYYY.MM.<build>`, set by `app.config.js` from `version.json`, which only the release workflow writes.
+Any other build is the month's build 0. `src/Lib/Version.ts` is where the app reads it.
 
 ## Running
 

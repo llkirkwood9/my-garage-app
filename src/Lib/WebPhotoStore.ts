@@ -4,6 +4,7 @@
  * URL at start-up, so PhotoUri can answer synchronously as it does on a phone.
  */
 
+/** The app's first name, kept so that existing photos are still found. */
 const DB_NAME = "my-garage-photos";
 const STORE = "photos";
 

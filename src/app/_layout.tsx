@@ -13,6 +13,7 @@ import { SettingsProvider } from "../Context/SettingsContext";
 import { useNotificationLinks, useStartup } from "../Hooks/UseStartup";
 import { useTheme } from "../Hooks/UseTheme";
 import { AsHref, Links, RouteId } from "../Lib/Screens";
+import { APP_VERSION } from "../Lib/Version";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -29,8 +30,11 @@ export default function RootLayout() {
 
     if (error) {
         return (
-            <View className="flex-1 items-center justify-center bg-zinc-100 p-8 dark:bg-zinc-900">
+            <View className="flex-1 items-center justify-center gap-2 bg-zinc-100 p-8 dark:bg-zinc-900">
                 <Text className="text-center">{error}</Text>
+                <Text className="text-sm text-zinc-500 dark:text-zinc-400">
+                    Version {APP_VERSION}
+                </Text>
             </View>
         );
     }

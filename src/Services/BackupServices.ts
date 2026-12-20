@@ -44,7 +44,7 @@ export const CreateBackup = async (): Promise<boolean> =>
             const shared = await ShareBackup(
                 { version: SCHEMA_VERSION, date: Today(), tables, settings: ReadSettings() },
                 [...(await LoadPhotoNamesInUse(db))],
-                `My-Garage-${Today()}`
+                `Wrenchkeeper-${Today()}`
             );
             if (!shared) Toast.Warning("Sharing isn't available on this device.");
             return shared;
@@ -64,7 +64,7 @@ export const PickBackup = async (): Promise<OpenBackup | null> =>
                 const backup = await OpenPickedBackup();
                 if (backup && backup.data.version > SCHEMA_VERSION) {
                     backup.close();
-                    throw new BackupProblem("That backup is from a newer version of My Garage.");
+                    throw new BackupProblem("That backup is from a newer version of Wrenchkeeper.");
                 }
                 return backup;
             } catch (error) {

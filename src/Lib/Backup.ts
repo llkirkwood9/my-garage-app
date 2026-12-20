@@ -5,12 +5,15 @@ import type { Settings } from "../Models/Settings";
 import { PhotoBytes, PhotoSize } from "./Photos";
 
 /*
- * The backup file: a 32-byte header ("MYGARAGE1", then the length of the JSON), the JSON (every
+ * The backup file: a 32-byte header ("WRENCHKEEPER1", then the length of the JSON), the JSON (every
  * table, the settings, and each photo's name and size), then the photos one after another. A phone
  * reads and writes photos one at a time, so a big garage doesn't have to fit in memory.
  */
-const MAGIC = "MYGARAGE1";
+const MAGIC = "WRENCHKEEPER1";
 const HEADER_BYTES = 32;
+
+/** Backups made when the app was called My Garage start with MYGARAGE1 and still restore. */
+const HEADER = /^(?:WRENCHKEEPER1|MYGARAGE1) (\d+) *\n$/;
 
 /** A photo's name as the app makes them; anything else could point outside the photo folder. */
 const PHOTO_NAME = /^[\w-]+\.jpg$/;
@@ -80,7 +83,7 @@ export const ShareBackup = async (
     if (web) {
         const parts: BlobPart[] = [header, json];
         for (const photo of photos) parts.push(await PhotoBytes(photo.name));
-        Download(new Blob(parts), `${title}.mygarage`);
+        Download(new Blob(parts), `${title}.wrenchkeeper`);
         return true;
     }
 
@@ -88,7 +91,7 @@ export const ShareBackup = async (
     const folder = new Directory(Paths.cache, "Backups");
     if (folder.exists) folder.delete();
     folder.create({ intermediates: true });
-    const file = new File(folder, `${title}.mygarage`);
+    const file = new File(folder, `${title}.wrenchkeeper`);
     file.create();
     const handle = file.open(FileMode.WriteOnly);
     try {
@@ -145,8 +148,8 @@ export const OpenPickedBackup = async (): Promise<OpenBackup | null> => {
  */
 const ReadBackup = async (source: Source): Promise<OpenBackup> => {
     const decoder = new TextDecoder();
-    const header = /^MYGARAGE1 (\d+) *\n$/.exec(decoder.decode(await source.read(0, HEADER_BYTES)));
-    if (!header) throw new BackupProblem("That isn't a My Garage backup.");
+    const header = HEADER.exec(decoder.decode(await source.read(0, HEADER_BYTES)));
+    if (!header) throw new BackupProblem("That isn't a Wrenchkeeper backup.");
     const photosAt = HEADER_BYTES + Number(header[1]);
     if (photosAt > source.size) throw new BackupProblem("That backup is incomplete.");
 
@@ -213,7 +216,7 @@ const PickInBrowser = (): Promise<Source | null> =>
     new Promise((resolve) => {
         const input = document.createElement("input");
         input.type = "file";
-        input.accept = ".mygarage";
+        input.accept = ".wrenchkeeper,.mygarage";
         input.oncancel = () => resolve(null);
         input.onchange = () => {
             const file = input.files?.[0];

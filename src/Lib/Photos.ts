@@ -54,7 +54,7 @@ const EnsurePermission = async (source: PhotoSource): Promise<boolean> => {
     if (result.granted) return true;
     Alert.alert(
         source === "camera" ? "Camera access is off" : "Photo access is off",
-        "Turn it on for My Garage in Settings to add photos.",
+        "Turn it on for Wrenchkeeper in Settings to add photos.",
         [
             { text: "Not now", style: "cancel" },
             { text: "Open Settings", onPress: () => Linking.openSettings() },

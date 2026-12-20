@@ -132,6 +132,7 @@ const MIGRATIONS: string[] = [
 /** The schema this version of the app uses; a backup from a later one can't be restored. */
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
+/** The app's first name, kept so that existing data is still found. */
 const DATABASE_NAME = "my-garage.db";
 
 const web = Platform.OS === "web";

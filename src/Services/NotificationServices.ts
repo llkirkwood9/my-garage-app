@@ -123,7 +123,7 @@ export const SendTestNotification = async (): Promise<boolean> =>
     CallDb(
         async () => {
             if (!(await NotificationsAllowed(true))) return false;
-            await NotifyNow("My Garage", "Notifications are working.", Links.settings);
+            await NotifyNow("Wrenchkeeper", "Notifications are working.", Links.settings);
             return true;
         },
         false,

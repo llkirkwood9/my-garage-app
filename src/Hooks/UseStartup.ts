@@ -30,7 +30,7 @@ export const useStartup = () => {
                 setReady(true);
             } catch (failure) {
                 console.error("Start-up failed", failure);
-                setError("My Garage couldn't open its data. Close the app and try again.");
+                setError("Wrenchkeeper couldn't open its data. Close the app and try again.");
                 return;
             }
 
