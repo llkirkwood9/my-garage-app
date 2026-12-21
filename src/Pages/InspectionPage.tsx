@@ -31,7 +31,7 @@ type Props = {
 
 /**
  * One inspection: the date and reading, then each item marked green, yellow, red or N/A with its
- * notes and photos. Yellow and red items get a follow-up reminder.
+ * notes and attachments. Yellow and red items get a follow-up reminder.
  */
 const InspectionPage = ({ vehicleId, inspectionId }: Props) => {
     const {
@@ -50,8 +50,8 @@ const InspectionPage = ({ vehicleId, inspectionId }: Props) => {
         addItem,
         removeItem,
         markRestGood,
-        addPhotos,
-        removePhoto,
+        addAttachments,
+        removeAttachment,
         save,
         deleteInspection,
         print,
@@ -169,8 +169,10 @@ const InspectionPage = ({ vehicleId, inspectionId }: Props) => {
                             settings={settings}
                             onChange={(changes) => setItem(item.key, changes)}
                             onStatus={(status) => setStatus(item.key, status)}
-                            onAddPhotos={(source) => addPhotos(item.key, source)}
-                            onRemovePhoto={(attachment) => removePhoto(item.key, attachment)}
+                            onAddAttachments={(source) => addAttachments(item.key, source)}
+                            onRemoveAttachment={(attachment) =>
+                                removeAttachment(item.key, attachment)
+                            }
                             onRemove={() => removeItem(item.key)}
                             onLogRepair={
                                 item.id
@@ -211,7 +213,7 @@ const InspectionPage = ({ vehicleId, inspectionId }: Props) => {
             {confirmDelete && (
                 <ConfirmationModal
                     title="Delete inspection?"
-                    message="This inspection, its photos and its follow-up reminders will be deleted. It can't be undone."
+                    message="This inspection, its attachments and its follow-up reminders will be deleted. It can't be undone."
                     confirmText="Delete"
                     destructive
                     onConfirm={() => {

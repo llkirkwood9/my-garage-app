@@ -44,7 +44,7 @@ export const ValidateDocument = (document: VehicleDocument): string | null => {
     if (document.expiryDate && !FromDateValue(document.expiryDate))
         return "Pick a valid expiry date.";
     if ((document.notes ?? "").length > Limits.notes) return "The notes are too long.";
-    if ((document.attachments ?? []).length > Limits.photos)
-        return `A document can have at most ${Limits.photos} photos.`;
+    if ((document.attachments ?? []).length > Limits.attachments)
+        return `A document can have at most ${Limits.attachments} attachments.`;
     return null;
 };

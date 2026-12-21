@@ -23,6 +23,8 @@ export const Limits = {
     /** Longest follow-up, repeat or lead time in days or months. */
     days: 3650,
     months: 240,
-    /** Photos on one record or inspection item. */
-    photos: 20,
+    /** Photos and files on one record, inspection item or document. */
+    attachments: 20,
+    /** Largest file that can be attached. */
+    fileBytes: 25 * 1024 * 1024,
 };

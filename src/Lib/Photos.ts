@@ -2,6 +2,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { Linking, Alert, Platform } from "react-native";
+import { MimeTypeOf } from "./FileTypes";
 import { Toast } from "./Toast";
 import {
     DeleteWebPhoto,
@@ -66,25 +67,33 @@ const EnsurePermission = async (source: PhotoSource): Promise<boolean> => {
 /**
  * Scales a picked photo down and keeps a copy in the app's photo folder, so it stays even if it
  * is deleted from the camera roll.
- * @param asset The picked photo.
+ * @param uri The picked photo.
  * @returns The kept file's name.
  */
-const KeepPhoto = async (asset: ImagePicker.ImagePickerAsset): Promise<string> => {
-    const context = ImageManipulator.manipulate(asset.uri);
-    const longest = Math.max(asset.width, asset.height);
-    if (longest > MAX_SIDE) {
-        context.resize(asset.width >= asset.height ? { width: MAX_SIDE } : { height: MAX_SIDE });
+export const KeepPhoto = async (uri: string): Promise<string> => {
+    let image = await ImageManipulator.manipulate(uri).renderAsync();
+    if (Math.max(image.width, image.height) > MAX_SIDE) {
+        const side = image.width >= image.height ? { width: MAX_SIDE } : { height: MAX_SIDE };
+        image = await ImageManipulator.manipulate(image).resize(side).renderAsync();
     }
-    const image = await context.renderAsync();
     const saved = await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
+    return KeepFile(saved.uri, "jpg");
+};
 
-    const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+/**
+ * Moves a file into the app's photo folder, where attached files are kept too.
+ * @param uri A copy the app may take.
+ * @param extension The extension to keep it under.
+ * @returns The kept file's name.
+ */
+export const KeepFile = async (uri: string, extension: string): Promise<string> => {
+    const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
     if (web) {
-        await SaveWebPhoto(name, await (await fetch(saved.uri)).blob());
+        const bytes = await (await fetch(uri)).arrayBuffer();
+        await SaveWebPhoto(name, new Blob([bytes], { type: MimeTypeOf(name) }));
         return name;
     }
-    const source = new File(saved.uri);
-    await source.move(new File(PhotoFolder(), name));
+    await new File(uri).move(new File(PhotoFolder(), name));
     return name;
 };
 
@@ -96,7 +105,7 @@ const KeepPhoto = async (asset: ImagePicker.ImagePickerAsset): Promise<string> =
  */
 export const AddPhotos = async (source: PhotoSource, limit: number): Promise<string[]> => {
     if (limit <= 0) {
-        Toast.Warning("That's as many photos as one entry can hold.");
+        Toast.Warning("That's as many as one entry can hold.");
         return [];
     }
     if (!(await EnsurePermission(source))) return [];
@@ -114,7 +123,7 @@ export const AddPhotos = async (source: PhotoSource, limit: number): Promise<str
         if (result.canceled) return [];
 
         const names: string[] = [];
-        for (const asset of result.assets.slice(0, limit)) names.push(await KeepPhoto(asset));
+        for (const asset of result.assets.slice(0, limit)) names.push(await KeepPhoto(asset.uri));
         return names;
     } catch (error) {
         console.error("Adding a photo failed", error);
@@ -200,7 +209,7 @@ export const RestorePhoto = async (
 ): Promise<void> => {
     if ((await PhotoSize(fileName)) === bytes.length) return;
     if (web) {
-        await SaveWebPhoto(fileName, new Blob([bytes], { type: "image/jpeg" }));
+        await SaveWebPhoto(fileName, new Blob([bytes], { type: MimeTypeOf(fileName) }));
         return;
     }
     const file = new File(PhotoFolder(), fileName);

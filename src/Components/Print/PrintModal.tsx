@@ -16,7 +16,8 @@ type Props = {
 };
 
 /**
- * Asks how to print: straight to a printer, or as a PDF to save or send, with or without photos.
+ * Asks how to print: straight to a printer, or as a PDF to save or send, with or without
+ * attachments.
  */
 const PrintModal = ({ title, onPrint, onClose }: Props) => {
     const [includePhotos, setIncludePhotos] = useState<boolean>(true);
@@ -55,7 +56,11 @@ const PrintModal = ({ title, onPrint, onClose }: Props) => {
                 </>
             }
         >
-            <ToggleRow label="Include photos" value={includePhotos} onChange={setIncludePhotos} />
+            <ToggleRow
+                label="Include attachments"
+                value={includePhotos}
+                onChange={setIncludePhotos}
+            />
         </Modal>
     );
 };

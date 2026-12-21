@@ -9,7 +9,7 @@ import DateField from "../Components/Elements/DateField";
 import DiscardChanges from "../Components/Elements/DiscardChanges";
 import ListSkeleton from "../Components/Elements/ListSkeleton";
 import Page from "../Components/Elements/Page";
-import PhotoStrip from "../Components/Elements/PhotoStrip";
+import AttachmentStrip from "../Components/Elements/AttachmentStrip";
 import SaveBar from "../Components/Elements/SaveBar";
 import SelectField from "../Components/Elements/SelectField";
 import Text from "../Components/Elements/Text";
@@ -43,8 +43,8 @@ const MaintenancePage = ({ vehicleId, recordId, repairedItemId }: Props) => {
         isNew,
         settings,
         setField,
-        addPhotos,
-        removePhoto,
+        addAttachments,
+        removeAttachment,
         save,
         deleteRecord,
         print,
@@ -167,12 +167,12 @@ const MaintenancePage = ({ vehicleId, recordId, repairedItemId }: Props) => {
                     </Card>
 
                     <Card>
-                        <PhotoStrip
+                        <AttachmentStrip
                             label="Receipts"
                             attachments={form.attachments}
-                            onAdd={addPhotos}
-                            onRemove={removePhoto}
-                            max={Limits.photos}
+                            onAdd={addAttachments}
+                            onRemove={removeAttachment}
+                            max={Limits.attachments}
                         />
                     </Card>
                 </>

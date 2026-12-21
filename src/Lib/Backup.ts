@@ -2,11 +2,12 @@ import { Directory, File, FileMode, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import type { Settings } from "../Models/Settings";
+import { KEPT_NAME } from "./FileTypes";
 import { PhotoBytes, PhotoSize } from "./Photos";
 
 /*
  * The backup file: a 32-byte header ("WRENCHKEEPER1", then the length of the JSON), the JSON (every
- * table, the settings, and each photo's name and size), then the photos one after another. A phone
+ * table, the settings, and each photo's or file's name and size), then those one after another. A phone
  * reads and writes photos one at a time, so a big garage doesn't have to fit in memory.
  */
 const MAGIC = "WRENCHKEEPER1";
@@ -14,9 +15,6 @@ const HEADER_BYTES = 32;
 
 /** Backups made when the app was called My Garage start with MYGARAGE1 and still restore. */
 const HEADER = /^(?:WRENCHKEEPER1|MYGARAGE1) (\d+) *\n$/;
-
-/** A photo's name as the app makes them; anything else could point outside the photo folder. */
-const PHOTO_NAME = /^[\w-]+\.jpg$/;
 
 const web = Platform.OS === "web";
 
@@ -74,7 +72,7 @@ export const ShareBackup = async (
     const photos: PhotoEntry[] = [];
     for (const name of photoNames) {
         const size = await PhotoSize(name);
-        if (size > 0 && PHOTO_NAME.test(name)) photos.push({ name, size });
+        if (size > 0 && KEPT_NAME.test(name)) photos.push({ name, size });
     }
     const encoder = new TextEncoder();
     const json = encoder.encode(JSON.stringify({ ...data, photos }));
@@ -166,8 +164,7 @@ const ReadBackup = async (source: Source): Promise<OpenBackup> => {
         Object.values(data.tables).every(Array.isArray) &&
         Array.isArray(data.photos) &&
         data.photos.every(
-            (photo) =>
-                PHOTO_NAME.test(photo?.name) && Number.isInteger(photo.size) && photo.size > 0
+            (photo) => KEPT_NAME.test(photo?.name) && Number.isInteger(photo.size) && photo.size > 0
         );
     if (!sound) throw new BackupProblem("That backup is damaged.");
     if (photosAt + data.photos.reduce((sum, photo) => sum + photo.size, 0) !== source.size)

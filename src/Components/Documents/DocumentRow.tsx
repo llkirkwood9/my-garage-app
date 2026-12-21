@@ -41,7 +41,7 @@ const DocumentRow = ({ document, settings, showVehicle = false, onPress }: Props
             ) : null}
             {(document.attachmentCount ?? 0) > 0 && (
                 <View className="flex-row items-center gap-1">
-                    <Icon icon="fa-solid fa-image" className="text-xs text-zinc-500" />
+                    <Icon icon="fa-solid fa-paperclip" className="text-xs text-zinc-500" />
                     <Text className="text-xs text-zinc-500 dark:text-zinc-400">
                         {document.attachmentCount}
                     </Text>

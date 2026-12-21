@@ -7,8 +7,9 @@ import type { Vehicle } from "../Models/Vehicle";
 import { NumberInput, ParseWholeNumber, Today } from "../Lib/Format";
 import { TemplateItems, WithFollowUps } from "../Lib/InspectionRules";
 import { Limits } from "../Lib/Limits";
-import { AddPhotos, DeletePhotoFiles, PhotoUri } from "../Lib/Photos";
-import type { PhotoSource } from "../Lib/Photos";
+import { AddAttachments } from "../Lib/Attachments";
+import type { AttachmentSource } from "../Lib/Attachments";
+import { DeletePhotoFiles } from "../Lib/Photos";
 import { PrintPage } from "../Lib/Print";
 import type { PrintAction } from "../Lib/Print";
 import { InspectionReport } from "../Lib/Reports";
@@ -68,7 +69,7 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
     const [saving, setSaving] = useState<boolean>(false);
     const [initial, setInitial] = useState<string | null>(null);
     const [notFound, setNotFound] = useState<boolean>(false);
-    // Photos added since the screen opened and not saved yet; removing one deletes its file.
+    // Photos and files added since the screen opened and not saved yet; removing one deletes its file.
     const unsaved = useRef<Set<string>>(new Set());
 
     const unsavedChanges = useUnsavedChanges(initial !== null && JSON.stringify(form) !== initial);
@@ -202,7 +203,7 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
     };
 
     /**
-     * Takes an item off the inspection, with any photos added since it opened.
+     * Takes an item off the inspection, with any photos or files added since it opened.
      * @param key The item.
      */
     const removeItem = (key: string) => {
@@ -227,28 +228,25 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
         }));
 
     /**
-     * Adds photos to an item from the camera or library.
+     * Adds photos or files to an item from the camera, library or files.
      * @param key The item.
-     * @param source Camera or library.
+     * @param source Camera, library or files.
      */
-    const addPhotos = async (key: string, source: PhotoSource) => {
+    const addAttachments = async (key: string, source: AttachmentSource) => {
         const item = form.items.find((i) => i.key === key);
-        const names = await AddPhotos(source, Limits.photos - (item?.attachments?.length ?? 0));
-        names.forEach((name) => unsaved.current.add(name));
-        if (names.length)
+        const added = await AddAttachments(
+            source,
+            Limits.attachments - (item?.attachments?.length ?? 0)
+        );
+        added.forEach((attachment) => unsaved.current.add(attachment.fileName!));
+        if (added.length)
             setForm((current) => ({
                 ...current,
                 items: current.items.map((i) =>
                     i.key === key
                         ? {
                               ...i,
-                              attachments: [
-                                  ...(i.attachments ?? []),
-                                  ...names.map((fileName) => ({
-                                      fileName,
-                                      uri: PhotoUri(fileName),
-                                  })),
-                              ],
+                              attachments: [...(i.attachments ?? []), ...added],
                           }
                         : i
                 ),
@@ -256,11 +254,11 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
     };
 
     /**
-     * Takes a photo off an item; a saved one's file goes when the inspection is saved.
+     * Takes a photo or file off an item; a saved one's file goes when the inspection is saved.
      * @param key The item.
-     * @param attachment The photo.
+     * @param attachment The photo or file.
      */
-    const removePhoto = (key: string, attachment: Attachment) => {
+    const removeAttachment = (key: string, attachment: Attachment) => {
         if (attachment.fileName && unsaved.current.has(attachment.fileName)) {
             unsaved.current.delete(attachment.fileName);
             DeletePhotoFiles([attachment.fileName]);
@@ -366,8 +364,8 @@ export const useInspectionEditor = (vehicleId: number | null, inspectionId: numb
         addItem,
         removeItem,
         markRestGood,
-        addPhotos,
-        removePhoto,
+        addAttachments,
+        removeAttachment,
         save,
         deleteInspection,
         print,

@@ -3,6 +3,7 @@ import type { Inspection } from "../Models/Inspection";
 import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
 import type { DistanceUnit } from "../Models/Settings";
 import type { Vehicle } from "../Models/Vehicle";
+import { IsPhoto } from "./FileTypes";
 import { FormatCurrency, FormatDistance, FormatShortDate, Today } from "./Format";
 import { CountStatuses, IsFlagged, STATUS_LOOKS } from "./InspectionRules";
 import { TotalCost } from "./MaintenanceRules";
@@ -86,17 +87,25 @@ const VehicleHeader = (vehicle: Vehicle, heading: string, unit: DistanceUnit): s
 };
 
 /**
- * The photos for a record or item, embedded.
- * @param attachments The photos.
+ * The photos for a record or item, embedded, and the names of any other files, whose pages can't be.
+ * @param attachments The photos and files.
  * @returns The HTML, or empty when there are none.
  */
 const Photos = async (attachments?: Attachment[]): Promise<string> => {
     const images: string[] = [];
+    const files: string[] = [];
     for (const attachment of attachments ?? []) {
+        if (!IsPhoto(attachment.fileName)) {
+            files.push(Escape(attachment.name));
+            continue;
+        }
         const data = attachment.uri ? await PhotoDataUri(attachment.uri) : null;
         if (data) images.push(`<img src="${data}" />`);
     }
-    return images.length ? `<div class="photos">${images.join("")}</div>` : "";
+    const names = files.length
+        ? `<div class="muted small" style="margin-top:4pt">Attached: ${files.join(", ")}</div>`
+        : "";
+    return names + (images.length ? `<div class="photos">${images.join("")}</div>` : "");
 };
 
 /**

@@ -175,8 +175,8 @@ export const ValidateInspection = (inspection: Inspection): string | null => {
             (!Number.isInteger(days) || days < 1 || days > Limits.days)
         )
             return `The follow-up on ${item.name} must be 1 to ${Limits.days} days.`;
-        if ((item.attachments ?? []).length > Limits.photos)
-            return `${item.name} can have at most ${Limits.photos} photos.`;
+        if ((item.attachments ?? []).length > Limits.attachments)
+            return `${item.name} can have at most ${Limits.attachments} attachments.`;
     }
     return null;
 };

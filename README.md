@@ -1,30 +1,32 @@
 # Wrenchkeeper
 
 A fully local Expo / React Native app for tracking vehicle maintenance. Everything is kept on the device:
-SQLite for data, the app's document folder for photos. There is no server and no account.
+SQLite for data, the app's document folder for photos and files. There is no server and no account.
 
 ## Features
 
 - **Multiple vehicles**, each with a photo, VIN, plate and odometer.
-- **Maintenance history** with category, date, odometer, cost, shop, notes and receipt photos.
+- **Maintenance history** with category, date, odometer, cost, shop, notes and receipts.
 - **Fuel log** with economy (mpg or L/100 km) between full tanks.
 - **Costs** by category, fuel included, for all time, 12 months or this year.
 - **Reminders** due by date, by odometer, or whichever comes first, optionally repeating. Marking one
   done rolls it forward and can log it as maintenance.
 - **Inspections** from an editable standard checklist, each item Green / Yellow / Red / N/A with
-  notes and photos. Yellow and red items get a follow-up reminder (defaults 30 / 7 days, set in
+  notes and attachments. Yellow and red items get a follow-up reminder (defaults 30 / 7 days, set in
   Settings, overridable per item) until marked dealt with or re-checked by a later inspection.
 - **Log repair** on a yellow or red item opens a maintenance record with its name and notes, and marks
   it dealt with once saved.
 - **Service schedule**: tick common services to add repeating reminders, with editable intervals.
-- **Documents** such as insurance and registration, with photos and an optional expiry date.
+- **Documents** such as insurance and registration, with attachments and an optional expiry date.
 - **Specs & parts**: a reference list of oil, tires, filters and anything else.
+- **Attachments** on records, inspection items and documents: photos, PDF, Word, Excel, CSV, RTF and
+  text files up to 25 MB. Printed reports include the photos and list the other files by name.
 - **Local notifications**: a heads-up before and on each due date, inspection follow-ups, document expiry, and an
   alert when a logged odometer reading reaches a mileage reminder. Tapping one opens the vehicle or
   inspection.
 - **Printing**: a vehicle's maintenance history, a single record, or an inspection, with or without
-  photos, to a printer (AirPrint / Android print) or as a shareable PDF.
-- **Backup and restore**: one `.wrenchkeeper` file with every record, photo and setting, saved through the
+  attachments, to a printer (AirPrint / Android print) or as a shareable PDF.
+- **Backup and restore**: one `.wrenchkeeper` file with every record, attachment and setting, saved through the
   share sheet. Restoring replaces what is in the app.
 
 ## Version

@@ -4,7 +4,7 @@ import { NowStamp, Placeholders } from "../Lib/Database";
 import { PhotoUri } from "../Lib/Photos";
 
 /**
- * Attachments are shared by maintenance records and inspection items, so these helpers run inside
+ * Attachments are shared by maintenance records, inspection items and documents, so these helpers run inside
  * the other services' calls and transactions rather than being called by hooks directly.
  */
 
@@ -13,6 +13,7 @@ type AttachmentRow = {
     OwnerType: AttachmentOwner;
     OwnerId: number;
     FileName: string;
+    Name: string;
     CreatedAt: string;
 };
 
@@ -26,6 +27,7 @@ const ToAttachment = (row: AttachmentRow): Attachment => ({
     ownerType: row.OwnerType,
     ownerId: row.OwnerId,
     fileName: row.FileName,
+    name: row.Name,
     uri: PhotoUri(row.FileName),
     createdAt: row.CreatedAt,
 });
@@ -99,8 +101,8 @@ export const SyncAttachments = async (
 
     for (const attachment of attachments.filter((a) => !a.id && a.fileName)) {
         await db.runAsync(
-            "INSERT INTO Attachments (OwnerType, OwnerId, FileName, CreatedAt) VALUES (?, ?, ?, ?)",
-            [ownerType, ownerId, attachment.fileName!, NowStamp()]
+            "INSERT INTO Attachments (OwnerType, OwnerId, FileName, Name, CreatedAt) VALUES (?, ?, ?, ?, ?)",
+            [ownerType, ownerId, attachment.fileName!, attachment.name ?? "", NowStamp()]
         );
     }
     return removed.map((row) => row.FileName);

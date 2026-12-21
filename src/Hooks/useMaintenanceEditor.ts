@@ -5,8 +5,9 @@ import type { Attachment } from "../Models/Attachment";
 import type { Vehicle } from "../Models/Vehicle";
 import { CurrencyInput, NumberInput, ParseCurrency, ParseWholeNumber, Today } from "../Lib/Format";
 import { Limits } from "../Lib/Limits";
-import { AddPhotos, DeletePhotoFiles, PhotoUri } from "../Lib/Photos";
-import type { PhotoSource } from "../Lib/Photos";
+import { AddAttachments } from "../Lib/Attachments";
+import type { AttachmentSource } from "../Lib/Attachments";
+import { DeletePhotoFiles } from "../Lib/Photos";
 import { PrintPage } from "../Lib/Print";
 import type { PrintAction } from "../Lib/Print";
 import { MaintenanceReport } from "../Lib/Reports";
@@ -64,7 +65,7 @@ export const useMaintenanceEditor = (
     const [saving, setSaving] = useState<boolean>(false);
     const [initial, setInitial] = useState<string | null>(null);
     const [notFound, setNotFound] = useState<boolean>(false);
-    // Photos added since the screen opened and not saved yet; removing one deletes its file.
+    // Photos and files added since the screen opened and not saved yet; removing one deletes its file.
     const unsaved = useRef<Set<string>>(new Set());
 
     const unsavedChanges = useUnsavedChanges(initial !== null && JSON.stringify(form) !== initial);
@@ -133,27 +134,24 @@ export const useMaintenanceEditor = (
         setForm((current) => ({ ...current, [field]: value }));
 
     /**
-     * Adds receipt photos from the camera or library.
-     * @param source Camera or library.
+     * Adds receipts from the camera, library or files.
+     * @param source Camera, library or files.
      */
-    const addPhotos = async (source: PhotoSource) => {
-        const names = await AddPhotos(source, Limits.photos - form.attachments.length);
-        names.forEach((name) => unsaved.current.add(name));
-        if (names.length)
+    const addAttachments = async (source: AttachmentSource) => {
+        const added = await AddAttachments(source, Limits.attachments - form.attachments.length);
+        added.forEach((attachment) => unsaved.current.add(attachment.fileName!));
+        if (added.length)
             setForm((current) => ({
                 ...current,
-                attachments: [
-                    ...current.attachments,
-                    ...names.map((fileName) => ({ fileName, uri: PhotoUri(fileName) })),
-                ],
+                attachments: [...current.attachments, ...added],
             }));
     };
 
     /**
      * Takes a receipt off the record; a saved one's file goes when the record is saved.
-     * @param attachment The photo.
+     * @param attachment The photo or file.
      */
-    const removePhoto = (attachment: Attachment) => {
+    const removeAttachment = (attachment: Attachment) => {
         if (attachment.fileName && unsaved.current.has(attachment.fileName)) {
             unsaved.current.delete(attachment.fileName);
             DeletePhotoFiles([attachment.fileName]);
@@ -251,8 +249,8 @@ export const useMaintenanceEditor = (
         isNew: !recordId,
         settings,
         setField,
-        addPhotos,
-        removePhoto,
+        addAttachments,
+        removeAttachment,
         save,
         deleteRecord,
         print,

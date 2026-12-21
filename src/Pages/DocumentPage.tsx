@@ -7,7 +7,7 @@ import DateField from "../Components/Elements/DateField";
 import DiscardChanges from "../Components/Elements/DiscardChanges";
 import ListSkeleton from "../Components/Elements/ListSkeleton";
 import Page from "../Components/Elements/Page";
-import PhotoStrip from "../Components/Elements/PhotoStrip";
+import AttachmentStrip from "../Components/Elements/AttachmentStrip";
 import SaveBar from "../Components/Elements/SaveBar";
 import Text from "../Components/Elements/Text";
 import TextArea from "../Components/Elements/TextArea";
@@ -24,7 +24,7 @@ type Props = {
 };
 
 /**
- * One document: its name, when it expires, notes and photos.
+ * One document: its name, when it expires, notes and attachments.
  */
 const DocumentPage = ({ vehicleId, documentId }: Props) => {
     const {
@@ -36,8 +36,8 @@ const DocumentPage = ({ vehicleId, documentId }: Props) => {
         unsavedChanges,
         isNew,
         setField,
-        addPhotos,
-        removePhoto,
+        addAttachments,
+        removeAttachment,
         save,
         deleteDocument,
     } = useDocumentEditor(vehicleId, documentId);
@@ -109,12 +109,12 @@ const DocumentPage = ({ vehicleId, documentId }: Props) => {
                         />
                     </Card>
                     <Card>
-                        <PhotoStrip
-                            label="Photos"
+                        <AttachmentStrip
+                            label="Attachments"
                             attachments={form.attachments}
-                            onAdd={addPhotos}
-                            onRemove={removePhoto}
-                            max={Limits.photos}
+                            onAdd={addAttachments}
+                            onRemove={removeAttachment}
+                            max={Limits.attachments}
                         />
                     </Card>
                 </>
@@ -124,7 +124,7 @@ const DocumentPage = ({ vehicleId, documentId }: Props) => {
             {confirmDelete && (
                 <ConfirmationModal
                     title="Delete document?"
-                    message="This document and its photos will be deleted. It can't be undone."
+                    message="This document and its attachments will be deleted. It can't be undone."
                     confirmText="Delete"
                     destructive
                     onConfirm={() => {

@@ -127,6 +127,10 @@ const MIGRATIONS: string[] = [
     );
     CREATE INDEX IX_Specs_VehicleId ON Specs(VehicleId);
     `,
+    // The name an attached file was picked under; photos have none.
+    `
+    ALTER TABLE Attachments ADD COLUMN Name TEXT NOT NULL DEFAULT '';
+    `,
 ];
 
 /** The schema this version of the app uses; a backup from a later one can't be restored. */

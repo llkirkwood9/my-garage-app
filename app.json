@@ -21,10 +21,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ]
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "single"
@@ -51,7 +48,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Wrenchkeeper attaches photos of receipts and inspection items from your library.",
-          "cameraPermission": "Wrenchkeeper uses the camera to photograph receipts and inspection items."
+          "cameraPermission": "Wrenchkeeper uses the camera to photograph receipts and inspection items.",
+          "microphonePermission": false
         }
       ],
       "@react-native-community/datetimepicker"

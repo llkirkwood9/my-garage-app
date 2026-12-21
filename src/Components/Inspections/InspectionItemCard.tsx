@@ -4,7 +4,7 @@ import Button from "../Elements/Button";
 import Card from "../Elements/Card";
 import Icon from "../Elements/Icon";
 import IconButton from "../Elements/IconButton";
-import PhotoStrip from "../Elements/PhotoStrip";
+import AttachmentStrip from "../Elements/AttachmentStrip";
 import StatusPicker from "../Elements/StatusPicker";
 import Text from "../Elements/Text";
 import TextArea from "../Elements/TextArea";
@@ -18,7 +18,7 @@ import { cx } from "../../Lib/ClassNames";
 import { AddDays, FormatShortDate, ParseWholeNumber, Today } from "../../Lib/Format";
 import { FollowUpDaysFor, IsFlagged } from "../../Lib/InspectionRules";
 import { Limits } from "../../Lib/Limits";
-import type { PhotoSource } from "../../Lib/Photos";
+import type { AttachmentSource } from "../../Lib/Attachments";
 
 type Props = {
     item: ItemDraft;
@@ -26,8 +26,8 @@ type Props = {
     settings: Required<Settings>;
     onChange: (changes: Partial<ItemDraft>) => void;
     onStatus: (status: InspectionStatus) => void;
-    onAddPhotos: (source: PhotoSource) => Promise<void>;
-    onRemovePhoto: (attachment: Attachment) => void;
+    onAddAttachments: (source: AttachmentSource) => Promise<void>;
+    onRemoveAttachment: (attachment: Attachment) => void;
     onRemove: () => void;
     /** Opens a maintenance record for fixing it; only for an item that has been saved. */
     onLogRepair?: () => void;
@@ -35,7 +35,7 @@ type Props = {
 
 /**
  * One inspection item: its name and colour, and - opened, or whenever it is yellow or red - its
- * notes, photos and follow-up reminder.
+ * notes, attachments and follow-up reminder.
  */
 const InspectionItemCard = ({
     item,
@@ -43,8 +43,8 @@ const InspectionItemCard = ({
     settings,
     onChange,
     onStatus,
-    onAddPhotos,
-    onRemovePhoto,
+    onAddAttachments,
+    onRemoveAttachment,
     onRemove,
     onLogRepair,
 }: Props) => {
@@ -84,11 +84,11 @@ const InspectionItemCard = ({
                     onPress={() => setOpen(!open)}
                     accessibilityRole="button"
                     accessibilityLabel={
-                        showDetails ? "Hide notes and photos" : "Add notes or photos"
+                        showDetails ? "Hide notes and attachments" : "Add notes or attachments"
                     }
                     className="h-10 flex-row items-center gap-1 rounded-lg px-2 active:bg-zinc-100 dark:active:bg-zinc-700"
                 >
-                    <Icon icon="fa-solid fa-camera" className="text-sm text-zinc-500" />
+                    <Icon icon="fa-solid fa-paperclip" className="text-sm text-zinc-500" />
                     {(item.attachments?.length ?? 0) > 0 && (
                         <Text className="text-xs text-zinc-500">{item.attachments!.length}</Text>
                     )}
@@ -117,12 +117,12 @@ const InspectionItemCard = ({
                         maxLength={Limits.notes}
                         placeholder={flagged ? "What's wrong, measurements, quotes..." : undefined}
                     />
-                    <PhotoStrip
-                        label="Photos"
+                    <AttachmentStrip
+                        label="Attachments"
                         attachments={item.attachments ?? []}
-                        onAdd={onAddPhotos}
-                        onRemove={onRemovePhoto}
-                        max={Limits.photos}
+                        onAdd={onAddAttachments}
+                        onRemove={onRemoveAttachment}
+                        max={Limits.attachments}
                     />
                     {flagged && (
                         <View className="gap-2 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900">

@@ -46,8 +46,8 @@ export const ValidateMaintenance = (record: MaintenanceRecord): string | null =>
         return "Enter the cost as an amount, like 49.99.";
     if ((record.shop ?? "").length > Limits.shop) return "The shop name is too long.";
     if ((record.notes ?? "").length > Limits.notes) return "The notes are too long.";
-    if ((record.attachments ?? []).length > Limits.photos)
-        return `A record can have at most ${Limits.photos} receipts.`;
+    if ((record.attachments ?? []).length > Limits.attachments)
+        return `A record can have at most ${Limits.attachments} receipts.`;
     return null;
 };
 
