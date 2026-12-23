@@ -8,7 +8,6 @@ export const Screens = {
     vehicle: { title: "Vehicle" },
     maintenance: { title: "Maintenance" },
     inspection: { title: "Inspection" },
-    fuel: { title: "Fuel" },
     costs: { title: "Costs" },
     documents: { title: "Documents" },
     specs: { title: "Specs & parts" },
@@ -21,7 +20,7 @@ export const Screens = {
 };
 
 /** What can be started by holding down the app's icon. */
-export type QuickAction = "fuel" | "maintenance" | "odometer";
+export type QuickAction = "maintenance" | "odometer";
 
 /** The id used in a link for a record that hasn't been saved yet. */
 export const NEW_ID = "new";
@@ -54,12 +53,6 @@ export const Links = {
      */
     inspection: (vehicleId: number, inspectionId: number | typeof NEW_ID) =>
         `/vehicles/${vehicleId}/inspections/${inspectionId}`,
-    /**
-     * A vehicle's fuel log.
-     * @param vehicleId The vehicle.
-     * @returns The path.
-     */
-    fuel: (vehicleId: number) => `/vehicles/${vehicleId}/fuel`,
     /**
      * What a vehicle has cost.
      * @param vehicleId The vehicle.
@@ -116,12 +109,6 @@ export const Links = {
      * @returns The path.
      */
     recalls: (vehicleId: number) => `/vehicles/${vehicleId}/recalls`,
-    /**
-     * A vehicle's fuel log, with a new fill-up open.
-     * @param vehicleId The vehicle.
-     * @returns The path.
-     */
-    logFuel: (vehicleId: number) => `/vehicles/${vehicleId}/fuel?log=1`,
     /**
      * A vehicle's page, asking for its odometer.
      * @param vehicleId The vehicle.

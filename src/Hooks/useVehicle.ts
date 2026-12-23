@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useSettings } from "../Context/SettingsContext";
 import type { Expense } from "../Models/Expense";
 import type { FollowUp, Inspection } from "../Models/Inspection";
-import type { FuelLog } from "../Models/FuelLog";
 import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
 import type { Reminder } from "../Models/Reminder";
 import type { Vehicle } from "../Models/Vehicle";
@@ -22,7 +21,6 @@ import { Toast } from "../Lib/Toast";
 import { VehicleName } from "../Lib/VehicleRules";
 import { GetDocuments } from "../Services/DocumentServices";
 import { GetSpecs } from "../Services/SpecServices";
-import { GetFuelLogs } from "../Services/FuelServices";
 import { GetExpenses } from "../Services/ExpenseServices";
 import { GetFollowUps, GetInspection, GetInspections } from "../Services/InspectionServices";
 import { GetMaintenance } from "../Services/MaintenanceServices";
@@ -48,7 +46,6 @@ export const useVehicle = (vehicleId: number | null) => {
     const [reminders, setReminders] = useState<Reminder[]>([]);
     const [inspections, setInspections] = useState<Inspection[]>([]);
     const [followUps, setFollowUps] = useState<FollowUp[]>([]);
-    const [fuel, setFuel] = useState<FuelLog[]>([]);
     const [expenses, setExpenses] = useState<Expense[]>([]);
     const [documents, setDocuments] = useState<VehicleDocument[]>([]);
     const [specs, setSpecs] = useState<Spec[]>([]);
@@ -65,14 +62,13 @@ export const useVehicle = (vehicleId: number | null) => {
             setLoading(false);
             return;
         }
-        const [found, history, open, checks, flagged, fills, papers, reference, others] =
+        const [found, history, open, checks, flagged, papers, reference, others] =
             await Promise.all([
                 GetVehicle(vehicleId),
                 GetMaintenance(vehicleId),
                 GetReminders(vehicleId),
                 GetInspections(vehicleId),
                 GetFollowUps(vehicleId),
-                GetFuelLogs(vehicleId),
                 GetDocuments(vehicleId),
                 GetSpecs(vehicleId),
                 GetExpenses(vehicleId),
@@ -89,7 +85,6 @@ export const useVehicle = (vehicleId: number | null) => {
         );
         setInspections(checks);
         setFollowUps(flagged);
-        setFuel(fills);
         setDocuments(papers);
         setSpecs(reference);
         setExpenses(others);
@@ -176,7 +171,6 @@ export const useVehicle = (vehicleId: number | null) => {
                 specs,
                 records: sections.photos ? await GetMaintenance(vehicle.id!, true) : records,
                 inspection: latest ? await GetInspection(latest.id!) : null,
-                fuel,
                 expenses,
                 until: CostsUntil(vehicle),
             },
@@ -212,7 +206,6 @@ export const useVehicle = (vehicleId: number | null) => {
         reminders,
         inspections,
         followUps,
-        fuel,
         expenses,
         documents,
         specs,

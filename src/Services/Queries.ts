@@ -76,7 +76,6 @@ export const LoadReadings = async (
         `SELECT * FROM (
              SELECT VehicleId, ReadingDate AS Date, Odometer FROM OdometerReadings
              UNION SELECT VehicleId, ServiceDate, Odometer FROM MaintenanceRecords
-             UNION SELECT VehicleId, FillDate, Odometer FROM FuelLogs
              UNION SELECT VehicleId, InspectionDate, Odometer FROM Inspections
              UNION SELECT VehicleId, LogDate, Odometer FROM TireLogs
              UNION SELECT VehicleId, TripDate, EndOdometer FROM Trips)

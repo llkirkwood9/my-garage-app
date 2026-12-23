@@ -1,5 +1,4 @@
 import type { Expense } from "../Models/Expense";
-import type { FuelLog } from "../Models/FuelLog";
 import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
 import type { DistanceUnit } from "../Models/Settings";
 import type { Vehicle } from "../Models/Vehicle";
@@ -52,16 +51,14 @@ export const CostsUntil = (vehicle: Vehicle | null): string =>
     vehicle?.saleDate ?? vehicle?.archivedAt ?? Today();
 
 /**
- * Everything spent on a vehicle, one entry per service, fill-up and payment.
+ * Everything spent on a vehicle, one entry per service and payment.
  * @param records The maintenance records.
- * @param fuel The fill-ups.
  * @param expenses The other expenses.
  * @param until The last day repeating expenses count, yyyy-mm-dd: today, or when it was sold.
  * @returns The costs, in no particular order.
  */
 export const AllCosts = (
     records: MaintenanceRecord[],
-    fuel: FuelLog[],
     expenses: Expense[],
     until: string = Today()
 ): Cost[] => {
@@ -74,7 +71,6 @@ export const AllCosts = (
             for (const item of record.items) add(record.serviceDate, item.category, item.costCents);
         else add(record.serviceDate, record.category, record.costCents);
     }
-    for (const log of fuel) add(log.fillDate, "Fuel", log.costCents);
     for (const expense of expenses)
         for (const date of PaymentDates(expense, until))
             add(date, expense.category, expense.costCents);

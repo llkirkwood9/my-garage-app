@@ -99,7 +99,6 @@ const Shell = () => {
                         name="vehicles/[vehicleId]/inspections/[inspectionId]"
                         options={pushed}
                     />
-                    <Stack.Screen name="vehicles/[vehicleId]/fuel" options={pushed} />
                     <Stack.Screen name="vehicles/[vehicleId]/costs" options={pushed} />
                     <Stack.Screen name="vehicles/[vehicleId]/documents/index" options={pushed} />
                     <Stack.Screen

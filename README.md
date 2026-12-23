@@ -11,7 +11,6 @@ internet use is NHTSA's public VIN and recall lookups (`src/Lib/Nhtsa.ts`), each
 - **Maintenance history** with category, date, odometer, cost, shop, notes and receipts. One record can hold
   several services, each with its own category and cost. Services and shops used before are suggested.
 - **Warranties** on a record, by date, odometer or both, with a notification before one runs out.
-- **Fuel log** with economy (mpg or L/100 km) between full tanks.
 - **Costs** by month and category, and per mile, for all time, 12 months or this year.
 - **Other expenses** such as insurance and parking, once or repeating.
 - **Tires**: tread and pressure per wheel, rotations and new sets, with an estimate of when they'll need replacing.
@@ -38,7 +37,7 @@ internet use is NHTSA's public VIN and recall lookups (`src/Lib/Nhtsa.ts`), each
   alert when a logged odometer reading reaches a mileage reminder. Tapping one opens the vehicle or
   inspection; Snooze brings it back tomorrow, and Done on a reminder opens the sheet that marks it done.
 - **App lock** (off by default) with the device's face, fingerprint or passcode.
-- **Icon shortcuts**: hold the app's icon to log fuel or maintenance, or update an odometer.
+- **Icon shortcuts**: hold the app's icon to log maintenance or update an odometer.
 - **Printing**: a full vehicle report with the sections you pick, a vehicle's maintenance history, a single record, or an inspection, with or without
   attachments, to a printer (AirPrint / Android print) or as a shareable PDF.
 - **Backup and restore**: one `.wrenchkeeper` file with every record, attachment and setting, saved through the

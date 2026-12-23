@@ -15,7 +15,6 @@ type Props = {
 };
 
 const ACTIONS: Record<QuickAction, { title: string; link: (vehicleId: number) => string }> = {
-    fuel: { title: "Log fuel", link: Links.logFuel },
     maintenance: { title: "Log maintenance", link: (id) => Links.maintenance(id, NEW_ID) },
     odometer: { title: "Update odometer", link: Links.updateOdometer },
 };

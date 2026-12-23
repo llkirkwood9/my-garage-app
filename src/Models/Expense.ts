@@ -1,4 +1,4 @@
-/** A cost that isn't maintenance or fuel, once or repeating. */
+/** A cost that isn't maintenance, once or repeating. */
 export type Expense = {
     id?: number;
     vehicleId?: number;

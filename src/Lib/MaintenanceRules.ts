@@ -181,7 +181,7 @@ export const SearchMaintenance = (
 };
 
 /**
- * The total spent on a list of maintenance records or fill-ups.
+ * The total spent on a list of maintenance records or other costs.
  * @param records The records.
  * @returns Cents.
  */

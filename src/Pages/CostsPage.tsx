@@ -35,12 +35,11 @@ type Props = {
 
 /**
  * What a vehicle has cost, by month and category, over a year or all time, and its expenses other
- * than fuel and maintenance.
+ * than maintenance.
  */
 const CostsPage = ({ vehicleId }: Props) => {
     const {
         vehicle,
-        fuel,
         records,
         expenses,
         readings,
@@ -56,7 +55,7 @@ const CostsPage = ({ vehicleId }: Props) => {
     if (notFound) return <NotFoundPage what="That vehicle" />;
 
     const from = PeriodStart(period);
-    const spent = AllCosts(records, fuel, expenses, CostsUntil(vehicle));
+    const spent = AllCosts(records, expenses, CostsUntil(vehicle));
     const costs = CostsByCategory(spent, from);
     const total = TotalCost(costs);
     const rate = CostPerDistance(total, readings, vehicle?.odometer, from, unit);

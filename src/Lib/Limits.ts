@@ -18,8 +18,6 @@ export const Limits = {
     odometer: 9_999_999,
     /** Highest cost, in cents ($1,000,000). */
     costCents: 100_000_000,
-    /** Largest fill-up, in thousandths of a gallon or litre. */
-    volumeMilli: 1_000_000,
     /** Longest follow-up, repeat or lead time in days or months. */
     days: 3650,
     months: 240,

@@ -131,7 +131,7 @@ const MIGRATIONS: string[] = [
     `
     ALTER TABLE Attachments ADD COLUMN Name TEXT NOT NULL DEFAULT '';
     `,
-    // Readings logged by themselves; the rest are dated by their record, fill-up or inspection.
+    // Readings logged by themselves; the rest are dated by their record or inspection.
     `
     CREATE TABLE OdometerReadings (
         Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -202,6 +202,12 @@ const MIGRATIONS: string[] = [
         CreatedAt TEXT NOT NULL
     );
     CREATE INDEX IX_Trips_VehicleId ON Trips(VehicleId);
+    `,
+    // Fuel tracking was removed. Its readings still help estimate mileage, so they are kept; the
+    // table is left alone, unused, rather than erasing what was logged.
+    `
+    INSERT INTO OdometerReadings (VehicleId, ReadingDate, Odometer)
+    SELECT VehicleId, FillDate, Odometer FROM FuelLogs;
     `,
 ];
 

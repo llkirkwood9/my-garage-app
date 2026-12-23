@@ -30,7 +30,6 @@ import type { Reminder } from "../Models/Reminder";
 import { FormatCurrency, FormatDistance } from "../Lib/Format";
 import { AllCosts, CostsUntil } from "../Lib/CostRules";
 import { HasExpired } from "../Lib/DocumentRules";
-import { AverageEconomy, FormatEconomy } from "../Lib/FuelRules";
 import { SearchMaintenance, TotalCost } from "../Lib/MaintenanceRules";
 import { AsHref, Links, NEW_ID, Screens } from "../Lib/Screens";
 import { ArchiveText, VehicleDescription, VehicleName } from "../Lib/VehicleRules";
@@ -59,7 +58,6 @@ const VehiclePage = ({ vehicleId, doneReminderId = null, askOdometer = false }: 
         reminders,
         inspections,
         followUps,
-        fuel,
         expenses,
         documents,
         specs,
@@ -195,16 +193,10 @@ const VehiclePage = ({ vehicleId, doneReminderId = null, askOdometer = false }: 
 
                     <View className="flex-row gap-3">
                         <StatCard
-                            icon="fa-solid fa-gas-pump"
-                            label={Screens.fuel.title}
-                            value={FormatEconomy(AverageEconomy(fuel), unit) || "Log"}
-                            onPress={() => router.push(AsHref(Links.fuel(vehicle.id!)))}
-                        />
-                        <StatCard
                             icon="fa-solid fa-chart-simple"
                             label={Screens.costs.title}
                             value={FormatCurrency(
-                                TotalCost(AllCosts(records, fuel, expenses, CostsUntil(vehicle)))
+                                TotalCost(AllCosts(records, expenses, CostsUntil(vehicle)))
                             )}
                             onPress={() => router.push(AsHref(Links.costs(vehicle.id!)))}
                         />

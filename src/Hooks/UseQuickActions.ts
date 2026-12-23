@@ -7,12 +7,6 @@ import { AsHref, Links } from "../Lib/Screens";
 /** The shortcuts shown when the app's icon is held down. */
 const ACTIONS: QuickActions.Action[] = [
     {
-        id: "fuel",
-        title: "Log fuel",
-        icon: Platform.OS === "ios" ? "symbol:fuelpump" : undefined,
-        params: { href: Links.quick("fuel") },
-    },
-    {
         id: "maintenance",
         title: "Log maintenance",
         icon: Platform.OS === "ios" ? "symbol:wrench.and.screwdriver" : undefined,

@@ -21,7 +21,6 @@ const TABLES = [
     "Vehicles",
     "MaintenanceRecords",
     "MaintenanceItems",
-    "FuelLogs",
     "OdometerReadings",
     "Expenses",
     "TireLogs",

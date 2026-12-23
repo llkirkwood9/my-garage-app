@@ -1,6 +1,5 @@
 import type { Attachment } from "../Models/Attachment";
 import type { Expense } from "../Models/Expense";
-import type { FuelLog } from "../Models/FuelLog";
 import type { Inspection } from "../Models/Inspection";
 import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
 import type { DistanceUnit } from "../Models/Settings";
@@ -284,7 +283,6 @@ type ReportData = {
     specs: Spec[];
     records: MaintenanceRecord[];
     inspection: Inspection | null;
-    fuel: FuelLog[];
     expenses: Expense[];
     /** The last day repeating expenses count. */
     until: string;
@@ -327,10 +325,7 @@ export const VehicleReport = async (
     if (sections.inspection && data.inspection)
         body += `<h2>Latest inspection</h2>${await InspectionBody(data.inspection, unit, sections.photos)}`;
     if (sections.costs) {
-        const costs = CostsByCategory(
-            AllCosts(data.records, data.fuel, data.expenses, data.until),
-            ""
-        );
+        const costs = CostsByCategory(AllCosts(data.records, data.expenses, data.until), "");
         const rows = costs.map(({ category, costCents }): [string, string] => [
             category,
             FormatCurrency(costCents),
