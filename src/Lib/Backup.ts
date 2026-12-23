@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import type { Settings } from "../Models/Settings";
 import { KEPT_NAME } from "./FileTypes";
 import { PhotoBytes, PhotoSize } from "./Photos";
+import { Download } from "./ShareFile";
 
 /*
  * The backup file: a 32-byte header ("WRENCHKEEPER1", then the length of the JSON), the JSON (every
@@ -105,20 +106,6 @@ export const ShareBackup = async (
         dialogTitle: title,
     });
     return true;
-};
-
-/**
- * Saves a file from the browser.
- * @param blob The file.
- * @param name Its name.
- */
-const Download = (blob: Blob, name: string): void => {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
 
 //*** OPENING ***//

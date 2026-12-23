@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 /** The keys the app keeps in device storage. */
 export const StorageKeys = {
     settings: "settings",
+    lastBackup: "lastBackup",
 };
 
 /**

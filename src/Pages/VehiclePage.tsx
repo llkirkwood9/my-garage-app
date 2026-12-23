@@ -30,7 +30,7 @@ import { HasExpired } from "../Lib/DocumentRules";
 import { AverageEconomy, FormatEconomy } from "../Lib/FuelRules";
 import { SearchMaintenance, TotalCost } from "../Lib/MaintenanceRules";
 import { AsHref, Links, NEW_ID, Screens } from "../Lib/Screens";
-import { VehicleDescription, VehicleName } from "../Lib/VehicleRules";
+import { ArchiveText, VehicleDescription, VehicleName } from "../Lib/VehicleRules";
 import NotFoundPage from "./NotFoundPage";
 
 /** The search box appears once the history is longer than a screen. */
@@ -65,6 +65,8 @@ const VehiclePage = ({ vehicleId }: Props) => {
         deleteVehicle,
         updateOdometer,
         printHistory,
+        exportHistory,
+        unarchive,
         saveReminder,
         completeReminder,
         deleteReminder,
@@ -97,6 +99,25 @@ const VehiclePage = ({ vehicleId }: Props) => {
                 <ListSkeleton rows={4} />
             ) : (
                 <>
+                    {vehicle.archivedAt && (
+                        <Card className="gap-3">
+                            <Text className="font-semibold">{ArchiveText(vehicle)}</Text>
+                            <View className="flex-row gap-2">
+                                <Button
+                                    text="Sale details"
+                                    icon="fa-solid fa-pen"
+                                    onClick={() => router.push(AsHref(Links.archive(vehicle.id!)))}
+                                    className="flex-1 bg-zinc-600 dark:bg-zinc-600"
+                                />
+                                <Button
+                                    text="Unarchive"
+                                    icon="fa-solid fa-rotate-left"
+                                    onClick={unarchive}
+                                    className="flex-1"
+                                />
+                            </View>
+                        </Card>
+                    )}
                     <Card className="gap-3">
                         <View className="flex-row items-center gap-4">
                             <View className="h-24 w-24 items-center justify-center overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-700">
@@ -209,19 +230,25 @@ const VehiclePage = ({ vehicleId }: Props) => {
                             <SectionHeader
                                 title="History"
                                 detail={
-                                    records.length
-                                        ? `${FormatCurrency(TotalCost(records))} total`
-                                        : undefined
+                                    records.length ? FormatCurrency(TotalCost(records)) : undefined
                                 }
                                 actions={
                                     <View className="flex-row gap-2">
                                         {records.length > 0 && (
-                                            <Button
-                                                icon="fa-solid fa-print"
-                                                title="Print maintenance history"
-                                                onClick={() => setPrinting(true)}
-                                                className="bg-zinc-600 dark:bg-zinc-600"
-                                            />
+                                            <>
+                                                <Button
+                                                    icon="fa-solid fa-file-csv"
+                                                    title="Export maintenance to CSV"
+                                                    onClick={exportHistory}
+                                                    className="bg-zinc-600 px-4 dark:bg-zinc-600"
+                                                />
+                                                <Button
+                                                    icon="fa-solid fa-print"
+                                                    title="Print maintenance history"
+                                                    onClick={() => setPrinting(true)}
+                                                    className="bg-zinc-600 px-4 dark:bg-zinc-600"
+                                                />
+                                            </>
                                         )}
                                         <Button
                                             text="Log"
@@ -387,6 +414,14 @@ const VehiclePage = ({ vehicleId }: Props) => {
                     vehicle={vehicle}
                     onSave={saveVehicle}
                     onDelete={deleteVehicle}
+                    onArchive={
+                        vehicle.archivedAt
+                            ? undefined
+                            : () => {
+                                  setEditing(false);
+                                  router.push(AsHref(Links.archive(vehicle.id!)));
+                              }
+                    }
                     onClose={() => setEditing(false)}
                 />
             )}

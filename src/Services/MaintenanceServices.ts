@@ -157,7 +157,7 @@ export const SaveMaintenance = async (
     }, null);
 
     if (saved && raised) await CheckMileage(record.vehicleId);
-    if (saved && repairedItemId) await SyncNotifications();
+    if (saved) await SyncNotifications();
     return saved;
 };
 
@@ -179,5 +179,6 @@ export const DeleteMaintenance = async (id: number): Promise<boolean> => {
     }, null);
     if (files === null) return false;
     DeletePhotoFiles(files);
+    await SyncNotifications();
     return true;
 };

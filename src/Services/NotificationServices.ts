@@ -1,7 +1,11 @@
+import type { SQLiteDatabase } from "expo-sqlite";
+import type { Reminder } from "../Models/Reminder";
+import type { Settings } from "../Models/Settings";
 import { CallDb } from "../Lib/CallDb";
 import { DB } from "../Lib/Database";
-import { FormatDistance, FormatShortDate } from "../Lib/Format";
+import { FormatDistance, FormatShortDate, Today } from "../Lib/Format";
 import { STATUS_LOOKS } from "../Lib/InspectionRules";
+import { NudgeDates } from "../Lib/MileageRules";
 import {
     NotificationsAllowed,
     NotifyNow,
@@ -12,7 +16,7 @@ import type { PlannedNotification } from "../Lib/Notifications";
 import { AtHour, MileageStage, ReminderFireTimes } from "../Lib/ReminderRules";
 import { Links } from "../Lib/Screens";
 import { ReadSettings } from "../Lib/SettingsStore";
-import { LoadDocuments, LoadFollowUps, LoadReminders } from "./Queries";
+import { LoadDocuments, LoadFollowUps, LoadReadings, LoadReminders } from "./Queries";
 
 /** Syncs run one after another, so two saves close together can't interleave their schedules. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -21,8 +25,9 @@ let queue: Promise<unknown> = Promise.resolve();
 
 /**
  * Rebuilds every scheduled notification from the database: each reminder's heads-up and due-day
- * notifications, each open yellow or red item's follow-up, and each document's expiry. Called after anything that changes
- * them, and at start-up. Quietly does nothing when notifications aren't allowed.
+ * notifications, each open yellow or red item's follow-up, each document's expiry, and prompts to
+ * update the odometer. Called after anything that changes them, and at start-up. Quietly does
+ * nothing when notifications aren't allowed.
  * @returns How many are scheduled, or null when it failed.
  */
 export const SyncNotifications = (): Promise<number | null> => {
@@ -34,7 +39,8 @@ export const SyncNotifications = (): Promise<number | null> => {
                 const db = DB();
                 const planned: PlannedNotification[] = [];
 
-                for (const reminder of await LoadReminders(db)) {
+                const reminders = await LoadReminders(db);
+                for (const reminder of reminders) {
                     for (const time of ReminderFireTimes(reminder, settings)) {
                         planned.push({
                             title: time.early
@@ -46,6 +52,9 @@ export const SyncNotifications = (): Promise<number | null> => {
                         });
                     }
                 }
+
+                planned.push(...MileageNotifications(reminders, settings));
+                planned.push(...(await OdometerNudges(db, reminders, settings)));
 
                 for (const item of await LoadFollowUps(db)) {
                     if (!item.followUpDate) continue;
@@ -82,6 +91,63 @@ export const SyncNotifications = (): Promise<number | null> => {
 };
 
 /**
+ * Notifications for when reminders will probably reach their due odometer. One whose due date
+ * comes first is left to that, and one a reading already alerted about isn't repeated.
+ * @param reminders Every open reminder.
+ * @param settings Lead days, the hour to notify and the distance unit.
+ * @returns The notifications.
+ */
+const MileageNotifications = (
+    reminders: Reminder[],
+    settings: Required<Settings>
+): PlannedNotification[] =>
+    reminders
+        .filter(
+            ({ estimatedDate, dueDate, mileageAlerted }) =>
+                estimatedDate && !(dueDate && dueDate <= estimatedDate) && !mileageAlerted
+        )
+        .flatMap((reminder) =>
+            ReminderFireTimes({ dueDate: reminder.estimatedDate }, settings).map((time) => ({
+                title: time.early
+                    ? `${reminder.title} coming up`
+                    : `${reminder.title} is probably due`,
+                body: `${reminder.vehicleName} - due at ${FormatDistance(reminder.dueOdometer, settings.distanceUnit)}, around ${FormatShortDate(reminder.estimatedDate)}`,
+                at: time.at,
+                url: Links.vehicle(reminder.vehicleId!),
+            }))
+        );
+
+/**
+ * Monthly prompts to update the odometer of each vehicle with a mileage reminder, counted from its
+ * latest reading, so logging one anywhere puts them off.
+ * @param db The database.
+ * @param reminders Every open reminder.
+ * @param settings The hour to notify.
+ * @returns The notifications.
+ */
+const OdometerNudges = async (
+    db: SQLiteDatabase,
+    reminders: Reminder[],
+    settings: Required<Settings>
+): Promise<PlannedNotification[]> => {
+    const names = new Map(
+        reminders.filter((r) => r.dueOdometer !== null).map((r) => [r.vehicleId!, r.vehicleName!])
+    );
+    if (names.size === 0) return [];
+    const readings = await LoadReadings(db);
+    const today = Today();
+    return [...names].flatMap(([vehicleId, vehicleName]) => {
+        const dates = (readings.get(vehicleId) ?? []).map((r) => r.date).filter((d) => d <= today);
+        return NudgeDates(dates.sort().at(-1) ?? today, today).map((date) => ({
+            title: "Update the odometer",
+            body: vehicleName,
+            at: AtHour(date, settings.notifyHour),
+            url: Links.vehicle(vehicleId),
+        }));
+    });
+};
+
+/**
  * Notifies, once per stage, about reminders a new odometer reading has reached or come within
  * the warning distance of.
  * @param vehicleId The vehicle whose reading changed.
@@ -91,7 +157,9 @@ export const CheckMileage = async (vehicleId: number): Promise<void> => {
         const settings = ReadSettings();
         const db = DB();
         const allowed = await NotificationsAllowed(false);
-        for (const reminder of await LoadReminders(db, { vehicleId })) {
+        // From the whole garage's, which leaves out archived vehicles.
+        const open = (await LoadReminders(db)).filter((r) => r.vehicleId === vehicleId);
+        for (const reminder of open) {
             const stage = MileageStage(
                 reminder,
                 reminder.vehicleOdometer,

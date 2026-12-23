@@ -7,7 +7,7 @@ import Text from "../Elements/Text";
 import type { DistanceUnit } from "../../Models/Settings";
 import type { VehicleSummary } from "../../Models/Vehicle";
 import { FormatDistance, FormatShortDate } from "../../Lib/Format";
-import { VehicleDescription, VehicleName } from "../../Lib/VehicleRules";
+import { ArchiveText, VehicleDescription, VehicleName } from "../../Lib/VehicleRules";
 
 type Props = {
     vehicle: VehicleSummary;
@@ -53,8 +53,10 @@ const VehicleCard = ({ vehicle, unit, onPress }: Props) => {
                 <Text className="text-sm text-zinc-600 dark:text-zinc-300">
                     {[
                         FormatDistance(vehicle.odometer, unit),
-                        vehicle.lastServiceDate &&
-                            `Serviced ${FormatShortDate(vehicle.lastServiceDate)}`,
+                        vehicle.archivedAt
+                            ? ArchiveText(vehicle)
+                            : vehicle.lastServiceDate &&
+                              `Serviced ${FormatShortDate(vehicle.lastServiceDate)}`,
                     ]
                         .filter(Boolean)
                         .join(" · ") || "No odometer reading yet"}

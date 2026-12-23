@@ -2,6 +2,8 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import type { FollowUp, InspectionStatus } from "../Models/Inspection";
 import type { Reminder } from "../Models/Reminder";
 import type { VehicleDocument } from "../Models/VehicleDocument";
+import { EstimateDate } from "../Lib/MileageRules";
+import type { Reading } from "../Lib/MileageRules";
 import { VehicleName } from "../Lib/VehicleRules";
 
 /**
@@ -60,9 +62,38 @@ const REMINDER_SELECT = `
     FROM Reminders r JOIN Vehicles v ON v.Id = r.VehicleId`;
 
 /**
+ * Every dated odometer reading, wherever it was logged, by vehicle.
+ * @param db The database.
+ * @param vehicleId Only one vehicle's, when given.
+ * @returns Each vehicle's readings, in no particular order.
+ */
+export const LoadReadings = async (
+    db: SQLiteDatabase,
+    vehicleId?: number
+): Promise<Map<number, Reading[]>> => {
+    const rows = await db.getAllAsync<{ VehicleId: number; Date: string; Odometer: number }>(
+        `SELECT * FROM (
+             SELECT VehicleId, ReadingDate AS Date, Odometer FROM OdometerReadings
+             UNION SELECT VehicleId, ServiceDate, Odometer FROM MaintenanceRecords
+             UNION SELECT VehicleId, FillDate, Odometer FROM FuelLogs
+             UNION SELECT VehicleId, InspectionDate, Odometer FROM Inspections)
+         WHERE Odometer IS NOT NULL ${vehicleId ? "AND VehicleId = ?" : ""}`,
+        vehicleId ? [vehicleId] : []
+    );
+    const grouped = new Map<number, Reading[]>();
+    for (const row of rows) {
+        const list = grouped.get(row.VehicleId) ?? [];
+        list.push({ date: row.Date, odometer: row.Odometer });
+        grouped.set(row.VehicleId, list);
+    }
+    return grouped;
+};
+
+/**
  * Reminders, soonest due first, then those due by odometer only.
  * @param db The database.
- * @param options Only one vehicle's; include done one-offs.
+ * @param options Only one vehicle's; include done one-offs. Archived vehicles' are left out unless
+ * a vehicle or reminder is named.
  * @returns The reminders.
  */
 export const LoadReminders = async (
@@ -79,13 +110,26 @@ export const LoadReminders = async (
         where.push("r.Id = ?");
         params.push(options.reminderId);
     }
+    // Across the garage, archived vehicles are left out.
+    if (!options.vehicleId && !options.reminderId) where.push("v.ArchivedAt IS NULL");
     if (!options.includeDone) where.push("r.CompletedAt IS NULL");
     const rows = await db.getAllAsync<ReminderRow>(
         `${REMINDER_SELECT} ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
          ORDER BY r.CompletedAt IS NOT NULL, r.DueDate IS NULL, r.DueDate, r.DueOdometer`,
         params
     );
-    return rows.map(ToReminder);
+    const readings = await LoadReadings(db, options.vehicleId);
+    return rows.map(ToReminder).map((reminder) => ({
+        ...reminder,
+        estimatedDate:
+            reminder.completedAt || reminder.dueOdometer === null
+                ? null
+                : EstimateDate(
+                      reminder.dueOdometer!,
+                      readings.get(reminder.vehicleId!) ?? [],
+                      reminder.vehicleOdometer
+                  ),
+    }));
 };
 
 type FollowUpRow = {
@@ -108,7 +152,7 @@ type FollowUpRow = {
  * later inspection of the same vehicle checks an item of the same name, since that later result
  * is the vehicle's current state.
  * @param db The database.
- * @param vehicleId Only one vehicle's, when given.
+ * @param vehicleId Only one vehicle's, when given; otherwise all but archived vehicles'.
  * @returns The follow-ups.
  */
 export const LoadFollowUps = async (
@@ -123,7 +167,7 @@ export const LoadFollowUps = async (
          JOIN Inspections i ON i.Id = it.InspectionId
          JOIN Vehicles v ON v.Id = i.VehicleId
          WHERE it.Status IN ('Yellow', 'Red') AND it.ResolvedAt IS NULL
-           ${vehicleId ? "AND i.VehicleId = ?" : ""}
+           ${vehicleId ? "AND i.VehicleId = ?" : "AND v.ArchivedAt IS NULL"}
            AND NOT EXISTS (
                SELECT 1 FROM InspectionItems later
                JOIN Inspections li ON li.Id = later.InspectionId
@@ -186,6 +230,8 @@ export const LoadDocuments = async (
         where.push("d.Id = ?");
         params.push(options.documentId);
     }
+    // Across the garage, archived vehicles are left out.
+    if (!options.vehicleId && !options.documentId) where.push("v.ArchivedAt IS NULL");
     const rows = await db.getAllAsync<DocumentRow>(
         `SELECT d.*, v.Name AS VehicleName, v.Year AS VehicleYear, v.Make AS VehicleMake, v.Model AS VehicleModel,
                 (SELECT COUNT(*) FROM Attachments a WHERE a.OwnerType = 'Document' AND a.OwnerId = d.Id) AS AttachmentCount

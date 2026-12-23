@@ -13,6 +13,7 @@ export const Screens = {
     documents: { title: "Documents" },
     specs: { title: "Specs & parts" },
     schedule: { title: "Service schedule" },
+    archive: { title: "Archive vehicle" },
 };
 
 /** The id used in a link for a record that hasn't been saved yet. */
@@ -83,6 +84,12 @@ export const Links = {
      * @returns The path.
      */
     schedule: (vehicleId: number) => `/vehicles/${vehicleId}/schedule`,
+    /**
+     * Archiving a vehicle, with its sale details.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    archive: (vehicleId: number) => `/vehicles/${vehicleId}/archive`,
     /**
      * A new maintenance record for fixing a yellow or red inspection item.
      * @param vehicleId The vehicle.

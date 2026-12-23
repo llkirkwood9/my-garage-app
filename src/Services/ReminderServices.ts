@@ -100,7 +100,7 @@ export const AddReminders = async (
                         NowStamp(),
                     ]
                 );
-            await RaiseOdometer(txn, vehicleId, odometer);
+            await RaiseOdometer(txn, vehicleId, odometer, Today());
         });
         return true;
     }, false);
@@ -154,7 +154,7 @@ export const CompleteReminder = async (
                     reminder.id!,
                 ]
             );
-            await RaiseOdometer(txn, reminder.vehicleId!, done.odometer);
+            await RaiseOdometer(txn, reminder.vehicleId!, done.odometer, done.doneDate);
             if (done.logMaintenance) {
                 const result = await txn.runAsync(
                     `INSERT INTO MaintenanceRecords (VehicleId, Title, Category, ServiceDate, Odometer, CostCents, Shop, Notes, CreatedAt)

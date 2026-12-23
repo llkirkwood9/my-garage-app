@@ -1,4 +1,5 @@
 import type { Vehicle } from "../Models/Vehicle";
+import { FormatCurrency, FormatShortDate, FromDateValue, Today } from "./Format";
 import { Limits } from "./Limits";
 
 /**
@@ -48,6 +49,41 @@ export const ValidateVehicle = (vehicle: Vehicle): string | null => {
     if ((vehicle.vin ?? "").length > Limits.vin) return "A VIN is at most 17 characters.";
     if ((vehicle.notes ?? "").length > Limits.notes) return "The notes are too long.";
     return null;
+};
+
+/**
+ * Checks a vehicle's sale details before it is archived.
+ * @param sale The date, price and reading.
+ * @param odometer The vehicle's odometer, which the reading can't be below.
+ * @returns The problem, or null when they are fine.
+ */
+export const ValidateSale = (
+    sale: { saleDate: string; salePriceCents: number | null; odometer: number | null },
+    odometer?: number | null
+): string | null => {
+    if (!FromDateValue(sale.saleDate)) return "Pick a valid sale date.";
+    if (sale.saleDate > Today()) return "The sale date can't be in the future.";
+    if (
+        sale.salePriceCents !== null &&
+        !(sale.salePriceCents >= 0 && sale.salePriceCents <= Limits.costCents)
+    )
+        return "Enter the price as an amount, like 8500.00.";
+    if (sale.odometer !== null && !ValidOdometer(sale.odometer))
+        return "Enter the odometer as a whole number.";
+    if (sale.odometer !== null && sale.odometer < (odometer ?? 0))
+        return "The odometer is lower than the last reading.";
+    return null;
+};
+
+/**
+ * What became of an archived vehicle: "Sold Dec 22, 2026 for $8,500.00".
+ * @param vehicle The vehicle.
+ * @returns The text.
+ */
+export const ArchiveText = (vehicle: Vehicle): string => {
+    if (!vehicle.saleDate) return `Archived ${FormatShortDate(vehicle.archivedAt)}`;
+    const price = FormatCurrency(vehicle.salePriceCents);
+    return `Sold ${FormatShortDate(vehicle.saleDate)}${price && ` for ${price}`}`;
 };
 
 /**

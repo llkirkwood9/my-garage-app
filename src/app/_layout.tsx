@@ -103,6 +103,7 @@ const Shell = () => {
                     />
                     <Stack.Screen name="vehicles/[vehicleId]/specs" options={pushed} />
                     <Stack.Screen name="vehicles/[vehicleId]/schedule" options={pushed} />
+                    <Stack.Screen name="vehicles/[vehicleId]/archive" options={pushed} />
                     <Stack.Screen name="+not-found" options={pushed} />
                 </Stack>
                 <ToastHost />

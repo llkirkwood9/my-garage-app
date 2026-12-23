@@ -8,6 +8,8 @@ import type { Reminder } from "../Models/Reminder";
 import type { Vehicle } from "../Models/Vehicle";
 import type { VehicleDocument } from "../Models/VehicleDocument";
 import type { Spec } from "../Models/Spec";
+import { MaintenanceCsv } from "../Lib/Csv";
+import { ShareCsv } from "../Lib/ShareFile";
 import { PrintPage } from "../Lib/Print";
 import type { PrintAction } from "../Lib/Print";
 import { MaintenanceReport } from "../Lib/Reports";
@@ -24,6 +26,7 @@ import { GetReminders } from "../Services/ReminderServices";
 import {
     DeleteVehicle,
     GetVehicle,
+    UnarchiveVehicle,
     UpdateOdometer,
     UpdateVehicle,
 } from "../Services/VehicleServices";
@@ -153,6 +156,24 @@ export const useVehicle = (vehicleId: number | null) => {
         await PrintPage(html, `${VehicleName(vehicle)} maintenance`, action);
     };
 
+    /**
+     * Shares the maintenance history as a spreadsheet file.
+     */
+    const exportHistory = () =>
+        ShareCsv(
+            MaintenanceCsv(records, settings.distanceUnit),
+            `${VehicleName(vehicle)} maintenance`
+        );
+
+    /**
+     * Puts an archived vehicle back in the garage.
+     */
+    const unarchive = async () => {
+        if (!vehicleId || !(await UnarchiveVehicle(vehicleId))) return;
+        Toast.Success("Back in the garage.");
+        await load();
+    };
+
     const actions = useReminderActions(load);
 
     return {
@@ -174,6 +195,8 @@ export const useVehicle = (vehicleId: number | null) => {
         deleteVehicle,
         updateOdometer,
         printHistory,
+        exportHistory,
+        unarchive,
         ...actions,
     };
 };

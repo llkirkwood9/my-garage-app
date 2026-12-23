@@ -2,7 +2,7 @@ import type { FuelLog } from "../Models/FuelLog";
 import { CallDb, Rejected } from "../Lib/CallDb";
 import { DB, NowStamp, RunInTransaction } from "../Lib/Database";
 import { ValidateFuelLog } from "../Lib/FuelRules";
-import { CheckMileage } from "./NotificationServices";
+import { CheckMileage, SyncNotifications } from "./NotificationServices";
 import { RaiseOdometer } from "./VehicleServices";
 
 type FuelRow = {
@@ -92,6 +92,7 @@ export const SaveFuelLog = async (log: FuelLog): Promise<boolean> => {
     }, false);
 
     if (saved && raised) await CheckMileage(log.vehicleId);
+    if (saved) await SyncNotifications();
     return saved;
 };
 
@@ -102,8 +103,11 @@ export const SaveFuelLog = async (log: FuelLog): Promise<boolean> => {
  * @param id The fill-up.
  * @returns True when it was deleted.
  */
-export const DeleteFuelLog = async (id: number): Promise<boolean> =>
-    CallDb(async () => {
+export const DeleteFuelLog = async (id: number): Promise<boolean> => {
+    const deleted = await CallDb(async () => {
         await DB().runAsync("DELETE FROM FuelLogs WHERE Id = ?", [id]);
         return true;
     }, false);
+    if (deleted) await SyncNotifications();
+    return deleted;
+};

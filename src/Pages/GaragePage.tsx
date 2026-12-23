@@ -13,10 +13,12 @@ import { useRefreshOnFocus } from "../Hooks/UseRefreshOnFocus";
 import { AsHref, Links, Screens } from "../Lib/Screens";
 
 /**
- * The home tab: every vehicle, with badges for what needs attention.
+ * The home tab: every vehicle, with badges for what needs attention, then any archived ones.
  */
 const GaragePage = () => {
-    const { vehicles, loading, refreshing, load, refresh, addVehicle, settings } = useGarage();
+    const { vehicles, archived, loading, refreshing, load, refresh, addVehicle, settings } =
+        useGarage();
+    const [showArchived, setShowArchived] = useState<boolean>(false);
     const [adding, setAdding] = useState<boolean>(false);
     useRefreshOnFocus(load);
 
@@ -39,7 +41,7 @@ const GaragePage = () => {
             ) : vehicles.length === 0 ? (
                 <EmptyState
                     icon="fa-solid fa-warehouse"
-                    message="No vehicles yet."
+                    message="No vehicles."
                     action={
                         <Button
                             text="Add vehicle"
@@ -58,6 +60,26 @@ const GaragePage = () => {
                             onPress={() => router.push(AsHref(Links.vehicle(vehicle.id!)))}
                         />
                     ))}
+                </View>
+            )}
+
+            {!loading && archived.length > 0 && (
+                <View className="gap-3">
+                    <Button
+                        text={`Archived (${archived.length})`}
+                        icon={showArchived ? "fa-solid fa-chevron-up" : "fa-solid fa-chevron-down"}
+                        onClick={() => setShowArchived(!showArchived)}
+                        className="self-start bg-zinc-600 dark:bg-zinc-600"
+                    />
+                    {showArchived &&
+                        archived.map((vehicle) => (
+                            <VehicleCard
+                                key={vehicle.id}
+                                vehicle={vehicle}
+                                unit={settings.distanceUnit}
+                                onPress={() => router.push(AsHref(Links.vehicle(vehicle.id!)))}
+                            />
+                        ))}
                 </View>
             )}
 

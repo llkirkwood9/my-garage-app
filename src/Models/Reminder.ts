@@ -15,6 +15,8 @@ export type Reminder = {
     mileageAlerted?: number;
     /** Set when a one-off reminder is done; a repeating one rolls forward instead. */
     completedAt?: string | null;
+    /** yyyy-mm-dd the due odometer will probably be reached; returned, not saved. */
+    estimatedDate?: string | null;
     /** The vehicle's name and odometer; returned, not saved. */
     vehicleName?: string;
     vehicleOdometer?: number | null;

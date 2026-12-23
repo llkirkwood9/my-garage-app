@@ -9,12 +9,13 @@ import { GetReminders } from "../Services/ReminderServices";
 import { AddVehicle, GetVehicles } from "../Services/VehicleServices";
 
 /**
- * The garage screen: every vehicle with what needs attention.
+ * The garage screen: every vehicle with what needs attention, and the archived ones.
  * @returns The vehicles, loading state, and actions.
  */
 export const useGarage = () => {
     const settings = useSettings();
     const [vehicles, setVehicles] = useState<VehicleSummary[]>([]);
+    const [archived, setArchived] = useState<VehicleSummary[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [refreshing, setRefreshing] = useState<boolean>(false);
 
@@ -22,17 +23,19 @@ export const useGarage = () => {
      * Reads the vehicles and their reminders.
      */
     const load = useCallback(async () => {
-        const [list, reminders, followUps, documents] = await Promise.all([
+        const [list, reminders, followUps, documents, put] = await Promise.all([
             GetVehicles(),
             GetReminders(),
             GetFollowUps(),
             GetDocuments(),
+            GetVehicles(true),
         ]);
         // A document that expires counts like a reminder due that day.
         const expiries = documents
             .filter((document) => document.expiryDate)
             .map(({ vehicleId, expiryDate }) => ({ vehicleId, dueDate: expiryDate }));
         setVehicles(SummarizeVehicles(list, [...reminders, ...expiries], followUps, settings));
+        setArchived(put);
         setLoading(false);
     }, [settings]);
 
@@ -62,5 +65,5 @@ export const useGarage = () => {
         return saved;
     };
 
-    return { vehicles, loading, refreshing, load, refresh, addVehicle, settings };
+    return { vehicles, archived, loading, refreshing, load, refresh, addVehicle, settings };
 };

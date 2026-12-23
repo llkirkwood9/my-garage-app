@@ -131,6 +131,20 @@ const MIGRATIONS: string[] = [
     `
     ALTER TABLE Attachments ADD COLUMN Name TEXT NOT NULL DEFAULT '';
     `,
+    // Readings logged by themselves; the rest are dated by their record, fill-up or inspection.
+    `
+    CREATE TABLE OdometerReadings (
+        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+        VehicleId INTEGER NOT NULL REFERENCES Vehicles(Id) ON DELETE CASCADE,
+        ReadingDate TEXT NOT NULL,
+        Odometer INTEGER NOT NULL
+    );
+    CREATE INDEX IX_OdometerReadings_VehicleId ON OdometerReadings(VehicleId);
+
+    ALTER TABLE Vehicles ADD COLUMN ArchivedAt TEXT NULL;
+    ALTER TABLE Vehicles ADD COLUMN SaleDate TEXT NULL;
+    ALTER TABLE Vehicles ADD COLUMN SalePriceCents INTEGER NULL;
+    `,
 ];
 
 /** The schema this version of the app uses; a backup from a later one can't be restored. */

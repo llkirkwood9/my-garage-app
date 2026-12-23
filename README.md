@@ -21,6 +21,10 @@ SQLite for data, the app's document folder for photos and files. There is no ser
 - **Specs & parts**: a reference list of oil, tires, filters and anything else.
 - **Attachments** on records, inspection items and documents: photos, PDF, Word, Excel, CSV, RTF and
   text files up to 25 MB. Printed reports include the photos and list the other files by name.
+- **Estimated dates** for mileage reminders, from how far the vehicle is usually driven, with a monthly
+  prompt to update the odometer when no reading has been logged.
+- **Archive** a vehicle that was sold or put away: its history stays, its notifications stop.
+- **CSV export** of a vehicle's maintenance history.
 - **Local notifications**: a heads-up before and on each due date, inspection follow-ups, document expiry, and an
   alert when a logged odometer reading reaches a mileage reminder. Tapping one opens the vehicle or
   inspection.

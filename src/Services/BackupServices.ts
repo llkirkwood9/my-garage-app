@@ -10,6 +10,7 @@ import {
     ValidateSettings,
     WriteSettings,
 } from "../Lib/SettingsStore";
+import { ReadStored, StorageKeys, WriteStored } from "../Lib/Storage";
 import { Toast } from "../Lib/Toast";
 import type { Settings } from "../Models/Settings";
 import { LoadPhotoNamesInUse } from "./AttachmentServices";
@@ -20,6 +21,7 @@ const TABLES = [
     "Vehicles",
     "MaintenanceRecords",
     "FuelLogs",
+    "OdometerReadings",
     "Reminders",
     "Inspections",
     "InspectionItems",
@@ -46,12 +48,19 @@ export const CreateBackup = async (): Promise<boolean> =>
                 [...(await LoadPhotoNamesInUse(db))],
                 `Wrenchkeeper-${Today()}`
             );
-            if (!shared) Toast.Warning("Sharing isn't available on this device.");
+            if (shared) WriteStored(StorageKeys.lastBackup, Today());
+            else Toast.Warning("Sharing isn't available on this device.");
             return shared;
         },
         false,
         "The backup couldn't be made. Try again."
     );
+
+/**
+ * The day of the last backup.
+ * @returns yyyy-mm-dd, or null when there hasn't been one.
+ */
+export const LastBackup = (): string | null => ReadStored<string>(StorageKeys.lastBackup);
 
 /**
  * Lets the user pick a backup and checks this version of the app can restore it.
@@ -113,6 +122,8 @@ export const RestoreBackup = async (backup: OpenBackup): Promise<boolean> => {
     );
     backup.close();
     if (!restored) return false;
+    // What the app holds now was last backed up when that file was made.
+    WriteStored(StorageKeys.lastBackup, backup.data.date);
 
     const settings = KnownSettings(backup.data.settings);
     if (ValidateSettings(settings) === null) WriteSettings(settings);

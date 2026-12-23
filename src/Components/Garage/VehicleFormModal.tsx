@@ -20,6 +20,8 @@ type Props = {
     vehicle?: Vehicle | null;
     onSave: (vehicle: Vehicle) => Promise<unknown>;
     onDelete?: () => Promise<unknown>;
+    /** Opens the archive screen; left out for a vehicle already archived. */
+    onArchive?: () => void;
     onClose: () => void;
 };
 
@@ -27,7 +29,7 @@ type Props = {
  * Adds or edits a vehicle: its name, year, make and model, identifiers, odometer and photo.
  * Deleting is here too, behind a typed confirmation, since it takes the whole history with it.
  */
-const VehicleFormModal = ({ vehicle, onSave, onDelete, onClose }: Props) => {
+const VehicleFormModal = ({ vehicle, onSave, onDelete, onArchive, onClose }: Props) => {
     const [name, setName] = useState<string>(vehicle?.name ?? "");
     const [year, setYear] = useState<string>(NumberInput(vehicle?.year));
     const [make, setMake] = useState<string>(vehicle?.make ?? "");
@@ -197,6 +199,14 @@ const VehicleFormModal = ({ vehicle, onSave, onDelete, onClose }: Props) => {
                     maxLength={Limits.notes}
                     rows={3}
                 />
+                {onArchive && (
+                    <Button
+                        text="Archive"
+                        icon="fa-solid fa-box-archive"
+                        onClick={onArchive}
+                        className="bg-zinc-600 dark:bg-zinc-600"
+                    />
+                )}
             </View>
 
             {confirmDelete && onDelete && (

@@ -2,8 +2,9 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import type { Vehicle } from "../Models/Vehicle";
 import { CallDb, Rejected } from "../Lib/CallDb";
 import { DB, NowStamp, RunInTransaction } from "../Lib/Database";
+import { Today } from "../Lib/Format";
 import { DeletePhotoFiles, PhotoUri } from "../Lib/Photos";
-import { ValidateVehicle } from "../Lib/VehicleRules";
+import { ValidateSale, ValidateVehicle } from "../Lib/VehicleRules";
 import { DeleteAttachmentsFor } from "./AttachmentServices";
 import { CheckMileage, SyncNotifications } from "./NotificationServices";
 
@@ -20,6 +21,9 @@ type VehicleRow = {
     Notes: string;
     PhotoFileName: string | null;
     CreatedAt: string;
+    ArchivedAt: string | null;
+    SaleDate: string | null;
+    SalePriceCents: number | null;
     LastServiceDate?: string | null;
 };
 
@@ -42,8 +46,30 @@ const ToVehicle = (row: VehicleRow): Vehicle & { lastServiceDate?: string | null
     photoFileName: row.PhotoFileName,
     photoUri: row.PhotoFileName ? PhotoUri(row.PhotoFileName) : null,
     createdAt: row.CreatedAt,
+    archivedAt: row.ArchivedAt,
+    saleDate: row.SaleDate,
+    salePriceCents: row.SalePriceCents,
     lastServiceDate: row.LastServiceDate,
 });
+
+/**
+ * Keeps a reading logged by itself with its date, for estimating how far the vehicle is driven.
+ * @param db The database or transaction.
+ * @param vehicleId The vehicle.
+ * @param odometer The reading.
+ * @param date yyyy-mm-dd it was taken.
+ */
+const LogReading = async (
+    db: SQLiteDatabase,
+    vehicleId: number,
+    odometer: number,
+    date: string
+): Promise<void> => {
+    await db.runAsync(
+        "INSERT INTO OdometerReadings (VehicleId, ReadingDate, Odometer) VALUES (?, ?, ?)",
+        [vehicleId, date, odometer]
+    );
+};
 
 /**
  * Raises a vehicle's odometer to a new reading, never lowering it, so the vehicle always shows
@@ -51,33 +77,40 @@ const ToVehicle = (row: VehicleRow): Vehicle & { lastServiceDate?: string | null
  * @param db The database or transaction.
  * @param vehicleId The vehicle.
  * @param reading The new reading, if any.
+ * @param loggedOn yyyy-mm-dd it was taken, for a reading that no dated record holds.
  * @returns True when the odometer went up.
  */
 export const RaiseOdometer = async (
     db: SQLiteDatabase,
     vehicleId: number,
-    reading: number | null | undefined
+    reading: number | null | undefined,
+    loggedOn?: string
 ): Promise<boolean> => {
     if (reading === null || reading === undefined) return false;
     const result = await db.runAsync(
         "UPDATE Vehicles SET Odometer = ? WHERE Id = ? AND (Odometer IS NULL OR Odometer < ?)",
         [reading, vehicleId, reading]
     );
-    return result.changes > 0;
+    const raised = result.changes > 0;
+    if (raised && loggedOn) await LogReading(db, vehicleId, reading, loggedOn);
+    return raised;
 };
 
 //*** GET METHODS ***//
 
 /**
- * Every vehicle, by name, with the date of its latest maintenance.
+ * The vehicles in the garage, oldest first, with the date of their latest maintenance.
+ * @param archived The archived ones instead.
  * @returns The vehicles; empty on failure.
  */
-export const GetVehicles = async (): Promise<(Vehicle & { lastServiceDate?: string | null })[]> =>
+export const GetVehicles = async (
+    archived = false
+): Promise<(Vehicle & { lastServiceDate?: string | null })[]> =>
     CallDb(
         async () => {
             const rows = await DB().getAllAsync<VehicleRow>(
                 `SELECT v.*, (SELECT MAX(ServiceDate) FROM MaintenanceRecords m WHERE m.VehicleId = v.Id) AS LastServiceDate
-                 FROM Vehicles v ORDER BY v.CreatedAt`
+                 FROM Vehicles v WHERE v.ArchivedAt IS ${archived ? "NOT NULL" : "NULL"} ORDER BY v.CreatedAt`
             );
             return rows.map(ToVehicle);
         },
@@ -130,7 +163,10 @@ export const AddVehicle = async (vehicle: Vehicle): Promise<Vehicle | null> => {
                 NowStamp(),
             ]
         );
-        return GetVehicle(result.lastInsertRowId);
+        const id = result.lastInsertRowId;
+        if (typeof vehicle.odometer === "number")
+            await LogReading(DB(), id, vehicle.odometer, Today());
+        return GetVehicle(id);
     }, null);
 };
 
@@ -168,11 +204,23 @@ export const UpdateVehicle = async (vehicle: Vehicle): Promise<Vehicle | null> =
                 vehicle.id!,
             ]
         );
+        const odometer = vehicle.odometer ?? null;
+        if (odometer !== before.Odometer) {
+            // Readings above a corrected odometer were the mistake.
+            await db.runAsync("DELETE FROM OdometerReadings WHERE VehicleId = ? AND Odometer > ?", [
+                vehicle.id!,
+                odometer ?? -1,
+            ]);
+            if (odometer !== null) await LogReading(db, vehicle.id!, odometer, Today());
+        }
         if (before.PhotoFileName && before.PhotoFileName !== vehicle.photoFileName)
             DeletePhotoFiles([before.PhotoFileName]);
         return GetVehicle(vehicle.id!);
     }, null);
-    if (saved) await CheckMileage(saved.id!);
+    if (saved) {
+        await CheckMileage(saved.id!);
+        await SyncNotifications();
+    }
     return saved;
 };
 
@@ -184,13 +232,69 @@ export const UpdateVehicle = async (vehicle: Vehicle): Promise<Vehicle | null> =
  * @returns True when it was saved.
  */
 export const UpdateOdometer = async (vehicleId: number, reading: number): Promise<boolean> => {
-    const raised = await CallDb(() => RaiseOdometer(DB(), vehicleId, reading), null);
+    const raised = await CallDb(() => RaiseOdometer(DB(), vehicleId, reading, Today()), null);
     if (raised === null) return false;
     if (!raised) {
         Rejected("That's not higher than the current reading. Use Edit to correct it.");
         return false;
     }
     await CheckMileage(vehicleId);
+    await SyncNotifications();
+    return true;
+};
+
+/** What a vehicle was sold for, and when. */
+export type Sale = {
+    saleDate: string;
+    salePriceCents: number | null;
+    /** The reading when sold; raises the vehicle's. */
+    odometer: number | null;
+};
+
+/**
+ * Takes a vehicle out of the garage and stops its notifications, keeping its history. Used again
+ * on an archived vehicle, it changes the sale details.
+ * @param vehicle The vehicle.
+ * @param sale The sale, or null when it wasn't sold.
+ * @returns True when it was archived.
+ */
+export const ArchiveVehicle = async (vehicle: Vehicle, sale: Sale | null): Promise<boolean> => {
+    if (Rejected(sale && ValidateSale(sale, vehicle.odometer))) return false;
+    const saved = await CallDb(async () => {
+        await RunInTransaction(DB(), async (txn) => {
+            await txn.runAsync(
+                "UPDATE Vehicles SET ArchivedAt = ?, SaleDate = ?, SalePriceCents = ? WHERE Id = ?",
+                [
+                    vehicle.archivedAt ?? Today(),
+                    sale?.saleDate ?? null,
+                    sale?.salePriceCents ?? null,
+                    vehicle.id!,
+                ]
+            );
+            if (sale) await RaiseOdometer(txn, vehicle.id!, sale.odometer, sale.saleDate);
+        });
+        return true;
+    }, false);
+    if (saved) await SyncNotifications();
+    return saved;
+};
+
+/**
+ * Puts an archived vehicle back in the garage, dropping its sale details.
+ * @param id The vehicle.
+ * @returns True when it was restored.
+ */
+export const UnarchiveVehicle = async (id: number): Promise<boolean> => {
+    const saved = await CallDb(async () => {
+        await DB().runAsync(
+            "UPDATE Vehicles SET ArchivedAt = NULL, SaleDate = NULL, SalePriceCents = NULL WHERE Id = ?",
+            [id]
+        );
+        return true;
+    }, false);
+    if (!saved) return false;
+    await CheckMileage(id);
+    await SyncNotifications();
     return true;
 };
 

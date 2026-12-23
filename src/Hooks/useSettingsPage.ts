@@ -8,7 +8,7 @@ import { NotificationsAllowed } from "../Lib/Notifications";
 import type { OpenBackup } from "../Lib/Backup";
 import { ReadSettings, ValidateSettings, WriteSettings } from "../Lib/SettingsStore";
 import { Toast } from "../Lib/Toast";
-import { CreateBackup, PickBackup, RestoreBackup } from "../Services/BackupServices";
+import { CreateBackup, LastBackup, PickBackup, RestoreBackup } from "../Services/BackupServices";
 import {
     GetScheduledCount,
     SendTestNotification,
@@ -39,6 +39,7 @@ export const useSettingsPage = () => {
     const settings = useSettings();
     const [numbers, setNumbers] = useState<Record<NumberFields, string>>(() => ToNumbers(settings));
     const [busy, setBusy] = useState<"backup" | "restore" | null>(null);
+    const [lastBackup, setLastBackup] = useState<string | null>(LastBackup);
     const [backup, setBackup] = useState<OpenBackup | null>(null);
     const [allowed, setAllowed] = useState<boolean | null>(null);
     const [scheduled, setScheduled] = useState<number | null>(null);
@@ -134,6 +135,7 @@ export const useSettingsPage = () => {
     const backUp = async () => {
         setBusy("backup");
         await CreateBackup();
+        setLastBackup(LastBackup());
         setBusy(null);
     };
 
@@ -155,6 +157,7 @@ export const useSettingsPage = () => {
         setBusy("restore");
         if (await RestoreBackup(backup)) {
             setNumbers(ToNumbers(ReadSettings()));
+            setLastBackup(LastBackup());
             Toast.Success("Backup restored.");
         }
         await loadStatus();
@@ -181,6 +184,7 @@ export const useSettingsPage = () => {
         sendTest,
         resync,
         busy,
+        lastBackup,
         backup,
         backUp,
         pickBackup,

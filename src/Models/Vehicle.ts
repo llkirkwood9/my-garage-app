@@ -16,6 +16,11 @@ export type Vehicle = {
     photoUri?: string | null;
     /** The photo's file name in the app's photo folder. */
     photoFileName?: string | null;
+    /** yyyy-mm-dd it was put away; null while it is in the garage. */
+    archivedAt?: string | null;
+    /** yyyy-mm-dd, when it was archived because it was sold. */
+    saleDate?: string | null;
+    salePriceCents?: number | null;
     createdAt?: string;
 };
 

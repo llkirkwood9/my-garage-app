@@ -9,7 +9,7 @@ export type ReminderState = "Overdue" | "DueSoon" | "Upcoming" | "Done";
 
 /**
  * Where a reminder stands: overdue once either its date or its odometer is reached, due soon
- * within the lead days or distance, otherwise upcoming.
+ * within the lead days or distance, or when it has probably been driven that far, otherwise upcoming.
  * @param reminder The reminder, with its vehicle's odometer.
  * @param settings The lead days and distance.
  * @param today Today's yyyy-mm-dd.
@@ -31,6 +31,11 @@ export const ReminderStateOf = (
     if (reminder.dueDate && DaysBetween(today, reminder.dueDate) <= settings.reminderLeadDays)
         return "DueSoon";
     if (byDistance && odometer >= due - settings.reminderLeadDistance) return "DueSoon";
+    if (
+        reminder.estimatedDate &&
+        DaysBetween(today, reminder.estimatedDate) <= settings.reminderLeadDays
+    )
+        return "DueSoon";
     return "Upcoming";
 };
 

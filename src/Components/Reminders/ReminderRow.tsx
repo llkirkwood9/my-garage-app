@@ -6,7 +6,7 @@ import Card from "../Elements/Card";
 import Text from "../Elements/Text";
 import type { Reminder } from "../../Models/Reminder";
 import type { Settings } from "../../Models/Settings";
-import { FormatDistance, FormatRelativeDays, FormatShortDate } from "../../Lib/Format";
+import { FormatDistance, FormatRelativeDays, FormatShortDate, Today } from "../../Lib/Format";
 import { ReminderStateOf } from "../../Lib/ReminderRules";
 import type { ReminderState } from "../../Lib/ReminderRules";
 
@@ -49,7 +49,14 @@ const DueText = (reminder: Reminder, settings: Required<Settings>): string => {
                 : left > 0
                   ? `, ${FormatDistance(left, settings.distanceUnit)} to go`
                   : ", reached";
-        parts.push(`${FormatDistance(reminder.dueOdometer, settings.distanceUnit)}${remaining}`);
+        const estimate = !reminder.estimatedDate
+            ? ""
+            : reminder.estimatedDate <= Today()
+              ? ", probably due now"
+              : `, around ${FormatShortDate(reminder.estimatedDate)}`;
+        parts.push(
+            `${FormatDistance(reminder.dueOdometer, settings.distanceUnit)}${remaining}${estimate}`
+        );
     }
     return parts.join(" or ");
 };

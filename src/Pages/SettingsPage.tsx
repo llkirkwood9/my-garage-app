@@ -34,6 +34,7 @@ const SettingsPage = () => {
         sendTest,
         resync,
         busy,
+        lastBackup,
         backup,
         backUp,
         pickBackup,
@@ -171,7 +172,10 @@ const SettingsPage = () => {
             </View>
 
             <View className="gap-2">
-                <SectionHeader title="Backup" />
+                <SectionHeader
+                    title="Backup"
+                    detail={lastBackup ? `Last: ${FormatShortDate(lastBackup)}` : "Never backed up"}
+                />
                 <Card className="flex-row gap-2">
                     <Button
                         text="Back up"
