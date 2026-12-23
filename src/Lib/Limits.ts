@@ -23,6 +23,11 @@ export const Limits = {
     /** Longest follow-up, repeat or lead time in days or months. */
     days: 3650,
     months: 240,
+    /** Services on one maintenance record. */
+    services: 30,
+    /** Deepest tread, in tenths, and highest tire pressure. */
+    tread: 400,
+    pressure: 1000,
     /** Photos and files on one record, inspection item or document. */
     attachments: 20,
     /** Largest file that can be attached. */

@@ -3,9 +3,11 @@ import { View } from "react-native";
 import Button from "../Elements/Button";
 import DateField from "../Elements/DateField";
 import Modal from "../Elements/Modal";
+import SuggestField from "../Elements/SuggestField";
 import Text from "../Elements/Text";
 import TextField from "../Elements/TextField";
 import ToggleRow from "../Elements/ToggleRow";
+import { useSuggestions } from "../../Hooks/UseSuggestions";
 import type { Reminder } from "../../Models/Reminder";
 import type { DistanceUnit } from "../../Models/Settings";
 import {
@@ -33,6 +35,7 @@ type Props = {
  * the next one will be due if it repeats.
  */
 const CompleteReminderModal = ({ reminder, unit, onComplete, onClose }: Props) => {
+    const { shops } = useSuggestions();
     const [doneDate, setDoneDate] = useState<string>(Today());
     const [odometer, setOdometer] = useState<string>(NumberInput(reminder.vehicleOdometer));
     const [log, setLog] = useState<boolean>(true);
@@ -132,10 +135,11 @@ const CompleteReminderModal = ({ reminder, unit, onComplete, onClose }: Props) =
                             placeholder="0.00"
                             className="flex-1"
                         />
-                        <TextField
+                        <SuggestField
                             label="Shop"
                             value={shop}
                             onChange={setShop}
+                            suggestions={shops}
                             maxLength={Limits.shop}
                             className="flex-1"
                         />

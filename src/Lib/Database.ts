@@ -145,6 +145,64 @@ const MIGRATIONS: string[] = [
     ALTER TABLE Vehicles ADD COLUMN SaleDate TEXT NULL;
     ALTER TABLE Vehicles ADD COLUMN SalePriceCents INTEGER NULL;
     `,
+    `
+    CREATE TABLE MaintenanceItems (
+        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+        RecordId INTEGER NOT NULL REFERENCES MaintenanceRecords(Id) ON DELETE CASCADE,
+        Name TEXT NOT NULL,
+        Category TEXT NOT NULL DEFAULT '',
+        CostCents INTEGER NULL,
+        SortOrder INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IX_MaintenanceItems_RecordId ON MaintenanceItems(RecordId);
+
+    ALTER TABLE MaintenanceRecords ADD COLUMN WarrantyDate TEXT NULL;
+    ALTER TABLE MaintenanceRecords ADD COLUMN WarrantyOdometer INTEGER NULL;
+
+    CREATE TABLE Expenses (
+        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+        VehicleId INTEGER NOT NULL REFERENCES Vehicles(Id) ON DELETE CASCADE,
+        Category TEXT NOT NULL,
+        Title TEXT NOT NULL DEFAULT '',
+        ExpenseDate TEXT NOT NULL,
+        CostCents INTEGER NOT NULL,
+        RepeatMonths INTEGER NULL,
+        EndDate TEXT NULL,
+        CreatedAt TEXT NOT NULL
+    );
+    CREATE INDEX IX_Expenses_VehicleId ON Expenses(VehicleId);
+
+    CREATE TABLE TireLogs (
+        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+        VehicleId INTEGER NOT NULL REFERENCES Vehicles(Id) ON DELETE CASCADE,
+        LogDate TEXT NOT NULL,
+        Odometer INTEGER NULL,
+        Kind TEXT NOT NULL DEFAULT 'Check',
+        FrontLeftTread INTEGER NULL,
+        FrontRightTread INTEGER NULL,
+        RearLeftTread INTEGER NULL,
+        RearRightTread INTEGER NULL,
+        FrontLeftPressure INTEGER NULL,
+        FrontRightPressure INTEGER NULL,
+        RearLeftPressure INTEGER NULL,
+        RearRightPressure INTEGER NULL,
+        Notes TEXT NOT NULL DEFAULT '',
+        CreatedAt TEXT NOT NULL
+    );
+    CREATE INDEX IX_TireLogs_VehicleId ON TireLogs(VehicleId);
+
+    CREATE TABLE Trips (
+        Id INTEGER PRIMARY KEY AUTOINCREMENT,
+        VehicleId INTEGER NOT NULL REFERENCES Vehicles(Id) ON DELETE CASCADE,
+        TripDate TEXT NOT NULL,
+        Purpose TEXT NOT NULL,
+        StartOdometer INTEGER NOT NULL,
+        EndOdometer INTEGER NOT NULL,
+        Notes TEXT NOT NULL DEFAULT '',
+        CreatedAt TEXT NOT NULL
+    );
+    CREATE INDEX IX_Trips_VehicleId ON Trips(VehicleId);
+    `,
 ];
 
 /** The schema this version of the app uses; a backup from a later one can't be restored. */

@@ -15,4 +15,6 @@ export type Settings = {
     notifyHour?: number;
     distanceUnit?: DistanceUnit;
     theme?: ThemeChoice;
+    /** Ask for Face ID, a fingerprint or the passcode to open the app. */
+    appLock?: boolean;
 };

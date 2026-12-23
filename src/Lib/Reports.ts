@@ -1,12 +1,16 @@
 import type { Attachment } from "../Models/Attachment";
+import type { Expense } from "../Models/Expense";
+import type { FuelLog } from "../Models/FuelLog";
 import type { Inspection } from "../Models/Inspection";
 import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
 import type { DistanceUnit } from "../Models/Settings";
+import type { Spec } from "../Models/Spec";
 import type { Vehicle } from "../Models/Vehicle";
 import { IsPhoto } from "./FileTypes";
 import { FormatCurrency, FormatDistance, FormatShortDate, Today } from "./Format";
 import { CountStatuses, IsFlagged, STATUS_LOOKS } from "./InspectionRules";
-import { TotalCost } from "./MaintenanceRules";
+import { AllCosts, CostsByCategory } from "./CostRules";
+import { TotalCost, WarrantyText } from "./MaintenanceRules";
 import { PhotoDataUri } from "./Photos";
 import { VehicleDescription, VehicleName } from "./VehicleRules";
 
@@ -108,30 +112,49 @@ const Photos = async (attachments?: Attachment[]): Promise<string> => {
     return names + (images.length ? `<div class="photos">${images.join("")}</div>` : "");
 };
 
+/** What goes in a vehicle's full report. */
+export type ReportSections = {
+    specs: boolean;
+    maintenance: boolean;
+    inspection: boolean;
+    /** Prices, and what was spent on each category. */
+    costs: boolean;
+    photos: boolean;
+};
+
 /**
- * A vehicle's maintenance history: a summary table, then each record with its receipts.
- * @param vehicle The vehicle.
- * @param records The records to print, with their receipts.
+ * A maintenance history's table, then the notes and receipts of each record that has any.
+ * @param records The records, with their receipts.
  * @param unit Miles or kilometres.
  * @param includePhotos Print the receipts' photos.
- * @returns The page's HTML.
+ * @param showCosts Print what each one cost.
+ * @returns The HTML.
  */
-export const MaintenanceReport = async (
-    vehicle: Vehicle,
+const MaintenanceBody = async (
     records: MaintenanceRecord[],
     unit: DistanceUnit,
-    includePhotos: boolean
+    includePhotos: boolean,
+    showCosts: boolean
 ): Promise<string> => {
+    const cost = (html: string) => (showCosts ? html : "");
     const rows = records
-        .map(
-            (r) => `<tr>
+        .map((r) => {
+            const category = r.items?.length ? "" : r.category;
+            const services = (r.items ?? [])
+                .map((item) => {
+                    const price = showCosts ? FormatCurrency(item.costCents) : "";
+                    return `<div class="muted small">${Escape(item.name)}${price ? ` - ${Escape(price)}` : ""}</div>`;
+                })
+                .join("");
+            const warranty = WarrantyText(r, unit);
+            return `<tr>
                 <td>${Escape(FormatShortDate(r.serviceDate))}</td>
-                <td><strong>${Escape(r.title)}</strong>${r.category ? `<div class="muted small">${Escape(r.category)}</div>` : ""}</td>
+                <td><strong>${Escape(r.title)}</strong>${category ? `<div class="muted small">${Escape(category)}</div>` : ""}${services}${warranty ? `<div class="muted small">Warranty until ${Escape(warranty)}</div>` : ""}</td>
                 <td class="num">${Escape(FormatDistance(r.odometer, unit))}</td>
                 <td>${Escape(r.shop)}</td>
-                <td class="num">${Escape(FormatCurrency(r.costCents))}</td>
-            </tr>`
-        )
+                ${cost(`<td class="num">${Escape(FormatCurrency(r.costCents))}</td>`)}
+            </tr>`;
+        })
         .join("");
 
     let details = "";
@@ -148,27 +171,46 @@ export const MaintenanceReport = async (
         </div>`;
     }
 
-    const body = `
-        ${VehicleHeader(vehicle, records.length === 1 ? "Maintenance record" : "Maintenance history", unit)}
+    return `
         <table>
-            <thead><tr><th>Date</th><th>Service</th><th class="num">Odometer</th><th>Shop</th><th class="num">Cost</th></tr></thead>
+            <thead><tr><th>Date</th><th>Service</th><th class="num">Odometer</th><th>Shop</th>${cost(`<th class="num">Cost</th>`)}</tr></thead>
             <tbody>${rows || `<tr><td colspan="5" class="muted">No maintenance recorded.</td></tr>`}</tbody>
-            ${records.length > 1 ? `<tfoot><tr><td colspan="4"><strong>Total</strong></td><td class="num"><strong>${Escape(FormatCurrency(TotalCost(records)))}</strong></td></tr></tfoot>` : ""}
+            ${showCosts && records.length > 1 ? `<tfoot><tr><td colspan="4"><strong>Total</strong></td><td class="num"><strong>${Escape(FormatCurrency(TotalCost(records)))}</strong></td></tr></tfoot>` : ""}
         </table>
         ${details ? `<h2>Details${includePhotos ? " &amp; receipts" : ""}</h2>${details}` : ""}`;
-    return Page(`${VehicleName(vehicle)} maintenance`, body);
 };
 
 /**
- * One inspection: every item with its colour, notes and photos, and the follow-ups due.
+ * A vehicle's maintenance history: a summary table, then each record with its receipts.
  * @param vehicle The vehicle.
+ * @param records The records to print, with their receipts.
+ * @param unit Miles or kilometres.
+ * @param includePhotos Print the receipts' photos.
+ * @returns The page's HTML.
+ */
+export const MaintenanceReport = async (
+    vehicle: Vehicle,
+    records: MaintenanceRecord[],
+    unit: DistanceUnit,
+    includePhotos: boolean
+): Promise<string> =>
+    Page(
+        `${VehicleName(vehicle)} maintenance`,
+        VehicleHeader(
+            vehicle,
+            records.length === 1 ? "Maintenance record" : "Maintenance history",
+            unit
+        ) + (await MaintenanceBody(records, unit, includePhotos, true))
+    );
+
+/**
+ * One inspection's facts, counts and items.
  * @param inspection The inspection with its items.
  * @param unit Miles or kilometres.
  * @param includePhotos Print the items' photos.
- * @returns The page's HTML.
+ * @returns The HTML.
  */
-export const InspectionReport = async (
-    vehicle: Vehicle,
+const InspectionBody = async (
     inspection: Inspection,
     unit: DistanceUnit,
     includePhotos: boolean
@@ -206,8 +248,7 @@ export const InspectionReport = async (
         .map(([label, value]) => `<div><span>${label}</span>${Escape(value)}</div>`)
         .join("");
 
-    const body = `
-        ${VehicleHeader(vehicle, "Vehicle inspection", unit)}
+    return `
         <div class="facts">${facts}</div>
         <div class="summary">${summary}</div>
         ${inspection.notes?.trim() ? `<h2>Notes</h2><div>${Escape(inspection.notes)}</div>` : ""}
@@ -216,5 +257,86 @@ export const InspectionReport = async (
             <thead><tr><th>Item</th><th>Status</th><th>Notes</th></tr></thead>
             <tbody>${rows}</tbody>
         </table>`;
-    return Page(`${VehicleName(vehicle)} inspection ${inspection.inspectionDate}`, body);
+};
+
+/**
+ * One inspection: every item with its colour, notes and photos, and the follow-ups due.
+ * @param vehicle The vehicle.
+ * @param inspection The inspection with its items.
+ * @param unit Miles or kilometres.
+ * @param includePhotos Print the items' photos.
+ * @returns The page's HTML.
+ */
+export const InspectionReport = async (
+    vehicle: Vehicle,
+    inspection: Inspection,
+    unit: DistanceUnit,
+    includePhotos: boolean
+): Promise<string> =>
+    Page(
+        `${VehicleName(vehicle)} inspection ${inspection.inspectionDate}`,
+        VehicleHeader(vehicle, "Vehicle inspection", unit) +
+            (await InspectionBody(inspection, unit, includePhotos))
+    );
+
+/** Everything a vehicle's full report can draw on. */
+type ReportData = {
+    specs: Spec[];
+    records: MaintenanceRecord[];
+    inspection: Inspection | null;
+    fuel: FuelLog[];
+    expenses: Expense[];
+    /** The last day repeating expenses count. */
+    until: string;
+};
+
+/**
+ * A table of names and values.
+ * @param rows The rows.
+ * @param valueClass The value cells' class.
+ * @returns The HTML.
+ */
+const PairTable = (rows: [string, string][], valueClass = ""): string =>
+    `<table><tbody>${rows
+        .map(
+            ([name, value]) =>
+                `<tr><td>${Escape(name)}</td><td class="${valueClass}">${Escape(value)}</td></tr>`
+        )
+        .join("")}</tbody></table>`;
+
+/**
+ * A report on the whole vehicle, with the sections asked for.
+ * @param vehicle The vehicle.
+ * @param data What to draw on.
+ * @param unit Miles or kilometres.
+ * @param sections What goes in it. Without costs, no price shows anywhere.
+ * @returns The page's HTML.
+ */
+export const VehicleReport = async (
+    vehicle: Vehicle,
+    data: ReportData,
+    unit: DistanceUnit,
+    sections: ReportSections
+): Promise<string> => {
+    let body = VehicleHeader(vehicle, "Vehicle report", unit);
+    const specs = data.specs.filter((spec) => spec.value.trim());
+    if (sections.specs && specs.length)
+        body += `<h2>Specs &amp; parts</h2>${PairTable(specs.map(({ name, value }) => [name, value]))}`;
+    if (sections.maintenance)
+        body += `<h2>Maintenance</h2>${await MaintenanceBody(data.records, unit, sections.photos, sections.costs)}`;
+    if (sections.inspection && data.inspection)
+        body += `<h2>Latest inspection</h2>${await InspectionBody(data.inspection, unit, sections.photos)}`;
+    if (sections.costs) {
+        const costs = CostsByCategory(
+            AllCosts(data.records, data.fuel, data.expenses, data.until),
+            ""
+        );
+        const rows = costs.map(({ category, costCents }): [string, string] => [
+            category,
+            FormatCurrency(costCents),
+        ]);
+        if (rows.length)
+            body += `<h2>Costs</h2>${PairTable([...rows, ["Total", FormatCurrency(TotalCost(costs))]], "num")}`;
+    }
+    return Page(`${VehicleName(vehicle)} report`, body);
 };

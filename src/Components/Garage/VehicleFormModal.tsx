@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
+import ScanVinModal from "./ScanVinModal";
 import Button from "../Elements/Button";
 import ConfirmationModal from "../Elements/ConfirmationModal";
 import Icon from "../Elements/Icon";
@@ -11,8 +12,10 @@ import TextField from "../Elements/TextField";
 import type { Vehicle } from "../../Models/Vehicle";
 import { NumberInput, ParseWholeNumber } from "../../Lib/Format";
 import { Limits } from "../../Lib/Limits";
+import { DecodeVin, LookupProblem } from "../../Lib/Nhtsa";
 import { AddPhotos, PhotoUri } from "../../Lib/Photos";
 import type { PhotoSource } from "../../Lib/Photos";
+import { Toast } from "../../Lib/Toast";
 import { VehicleName } from "../../Lib/VehicleRules";
 
 type Props = {
@@ -42,6 +45,23 @@ const VehicleFormModal = ({ vehicle, onSave, onDelete, onArchive, onClose }: Pro
     const [photo, setPhoto] = useState<string | null>(vehicle?.photoFileName ?? null);
     const [saving, setSaving] = useState<boolean>(false);
     const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
+
+    const [scanning, setScanning] = useState<boolean>(false);
+    const [lookingUp, setLookingUp] = useState<boolean>(false);
+
+    const lookUp = async () => {
+        setLookingUp(true);
+        try {
+            const found = await DecodeVin(vin);
+            if (found.year) setYear(NumberInput(found.year));
+            if (found.make) setMake(found.make.slice(0, Limits.make));
+            if (found.model) setModel(found.model.slice(0, Limits.model));
+            if (found.trim) setTrim(found.trim.slice(0, Limits.trim));
+        } catch (error) {
+            Toast.Error(error instanceof LookupProblem ? error.message : "The lookup failed.");
+        }
+        setLookingUp(false);
+    };
 
     const pickPhoto = async (source: PhotoSource) => {
         const [name] = await AddPhotos(source, 1);
@@ -175,6 +195,26 @@ const VehicleFormModal = ({ vehicle, onSave, onDelete, onArchive, onClose }: Pro
                     maxLength={Limits.vin}
                     autoCapitalize="characters"
                 />
+                <View className="flex-row gap-2">
+                    {Platform.OS !== "web" && (
+                        <Button
+                            text="Scan"
+                            title="Scan VIN"
+                            icon="fa-solid fa-barcode"
+                            onClick={() => setScanning(true)}
+                            className="flex-1 bg-zinc-600 dark:bg-zinc-600"
+                        />
+                    )}
+                    <Button
+                        text="Look up"
+                        title="Look up VIN"
+                        icon="fa-solid fa-magnifying-glass"
+                        onClick={lookUp}
+                        loading={lookingUp}
+                        disabled={vin.trim().length === 0}
+                        className="flex-1 bg-zinc-600 dark:bg-zinc-600"
+                    />
+                </View>
                 <View className="flex-row gap-3">
                     <TextField
                         label="License plate"
@@ -209,6 +249,15 @@ const VehicleFormModal = ({ vehicle, onSave, onDelete, onArchive, onClose }: Pro
                 )}
             </View>
 
+            {scanning && (
+                <ScanVinModal
+                    onScan={(scanned) => {
+                        setVin(scanned);
+                        setScanning(false);
+                    }}
+                    onClose={() => setScanning(false)}
+                />
+            )}
             {confirmDelete && onDelete && (
                 <ConfirmationModal
                     title="Delete vehicle?"

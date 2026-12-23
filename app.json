@@ -48,10 +48,25 @@
         "expo-image-picker",
         {
           "photosPermission": "Wrenchkeeper attaches photos of receipts and inspection items from your library.",
-          "cameraPermission": "Wrenchkeeper uses the camera to photograph receipts and inspection items.",
+          "cameraPermission": "Wrenchkeeper uses the camera to photograph receipts and inspection items, and to scan VINs.",
           "microphonePermission": false
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Wrenchkeeper uses the camera to photograph receipts and inspection items, and to scan VINs.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Wrenchkeeper uses Face ID to unlock the app."
+        }
+      ],
+      "expo-quick-actions",
       "@react-native-community/datetimepicker"
     ],
     "experiments": {

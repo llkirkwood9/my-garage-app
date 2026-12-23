@@ -162,3 +162,14 @@ export const FormatHour = (hour: number): string => {
     const twelve = hour % 12 === 0 ? 12 : hour % 12;
     return `${twelve}:00 ${suffix}`;
 };
+
+/**
+ * A month for people: "Dec 2026".
+ * @param month yyyy-mm.
+ * @returns The formatted month.
+ */
+export const FormatMonth = (month: string): string =>
+    (FromDateValue(`${month}-01`) ?? new Date()).toLocaleDateString(undefined, {
+        month: "short",
+        year: "numeric",
+    });

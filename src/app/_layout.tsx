@@ -6,10 +6,12 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import AppLock from "../Components/Elements/AppLock";
 import Icon from "../Components/Elements/Icon";
 import Text from "../Components/Elements/Text";
 import ToastHost from "../Components/Elements/ToastHost";
 import { SettingsProvider } from "../Context/SettingsContext";
+import { useQuickActions } from "../Hooks/UseQuickActions";
 import { useNotificationLinks, useStartup } from "../Hooks/UseStartup";
 import { useTheme } from "../Hooks/UseTheme";
 import { AsHref, Links, RouteId } from "../Lib/Screens";
@@ -43,7 +45,9 @@ export default function RootLayout() {
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>
             <SettingsProvider>
-                <Shell />
+                <AppLock>
+                    <Shell />
+                </AppLock>
             </SettingsProvider>
         </GestureHandlerRootView>
     );
@@ -53,6 +57,7 @@ export default function RootLayout() {
 const Shell = () => {
     const { isDark } = useTheme();
     useNotificationLinks(true);
+    useQuickActions();
 
     // A page opened straight from its address on the web (reloaded, bookmarked, shared) has
     // nothing under it to go back to, so its header gets a back arrow to the screen above it.
@@ -104,6 +109,11 @@ const Shell = () => {
                     <Stack.Screen name="vehicles/[vehicleId]/specs" options={pushed} />
                     <Stack.Screen name="vehicles/[vehicleId]/schedule" options={pushed} />
                     <Stack.Screen name="vehicles/[vehicleId]/archive" options={pushed} />
+                    <Stack.Screen name="vehicles/[vehicleId]/tires" options={pushed} />
+                    <Stack.Screen name="vehicles/[vehicleId]/trips" options={pushed} />
+                    <Stack.Screen name="vehicles/[vehicleId]/recalls" options={pushed} />
+                    <Stack.Screen name="search" options={pushed} />
+                    <Stack.Screen name="quick/[action]" options={pushed} />
                     <Stack.Screen name="+not-found" options={pushed} />
                 </Stack>
                 <ToastHost />

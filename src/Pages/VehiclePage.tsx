@@ -7,6 +7,7 @@ import VehicleFormModal from "../Components/Garage/VehicleFormModal";
 import InspectionRow from "../Components/Inspections/InspectionRow";
 import MaintenanceRow from "../Components/Maintenance/MaintenanceRow";
 import PrintModal from "../Components/Print/PrintModal";
+import ReportModal from "../Components/Print/ReportModal";
 import CompleteReminderModal from "../Components/Reminders/CompleteReminderModal";
 import FollowUpRow from "../Components/Reminders/FollowUpRow";
 import ReminderFormModal from "../Components/Reminders/ReminderFormModal";
@@ -15,6 +16,7 @@ import Button from "../Components/Elements/Button";
 import Card from "../Components/Elements/Card";
 import EmptyState from "../Components/Elements/EmptyState";
 import Icon from "../Components/Elements/Icon";
+import LinkTile from "../Components/Elements/LinkTile";
 import ListSkeleton from "../Components/Elements/ListSkeleton";
 import Page from "../Components/Elements/Page";
 import SectionHeader from "../Components/Elements/SectionHeader";
@@ -26,6 +28,7 @@ import { useRefreshOnFocus } from "../Hooks/UseRefreshOnFocus";
 import { useVehicle } from "../Hooks/useVehicle";
 import type { Reminder } from "../Models/Reminder";
 import { FormatCurrency, FormatDistance } from "../Lib/Format";
+import { AllCosts, CostsUntil } from "../Lib/CostRules";
 import { HasExpired } from "../Lib/DocumentRules";
 import { AverageEconomy, FormatEconomy } from "../Lib/FuelRules";
 import { SearchMaintenance, TotalCost } from "../Lib/MaintenanceRules";
@@ -40,12 +43,16 @@ type Section = "maintenance" | "reminders" | "inspections";
 
 type Props = {
     vehicleId: number | null;
+    /** Opens the sheet that marks this reminder done. */
+    doneReminderId?: number | null;
+    /** Opens the sheet that updates the odometer. */
+    askOdometer?: boolean;
 };
 
 /**
  * One vehicle: its details and odometer, then its maintenance history, reminders and inspections.
  */
-const VehiclePage = ({ vehicleId }: Props) => {
+const VehiclePage = ({ vehicleId, doneReminderId = null, askOdometer = false }: Props) => {
     const {
         vehicle,
         records,
@@ -53,6 +60,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
         inspections,
         followUps,
         fuel,
+        expenses,
         documents,
         specs,
         loading,
@@ -65,6 +73,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
         deleteVehicle,
         updateOdometer,
         printHistory,
+        printReport,
         exportHistory,
         unarchive,
         saveReminder,
@@ -77,13 +86,17 @@ const VehiclePage = ({ vehicleId }: Props) => {
     const [section, setSection] = useState<Section>("maintenance");
     const [search, setSearch] = useState<string>("");
     const [editing, setEditing] = useState<boolean>(false);
-    const [logging, setLogging] = useState<boolean>(false);
+    const [logging, setLogging] = useState<boolean>(askOdometer);
     const [printing, setPrinting] = useState<boolean>(false);
+    const [reporting, setReporting] = useState<boolean>(false);
     const [reminderForm, setReminderForm] = useState<Reminder | "new" | null>(null);
-    const [completing, setCompleting] = useState<Reminder | null>(null);
+    const [picked, setPicked] = useState<Reminder | null>(null);
+    // The one a notification's Done button asked for, until its sheet is closed.
+    const [askedId, setAskedId] = useState<number | null>(doneReminderId);
 
     if (notFound) return <NotFoundPage what="That vehicle" />;
 
+    const completing = picked ?? reminders.find((reminder) => reminder.id === askedId) ?? null;
     const unit = settings.distanceUnit;
     const name = VehicleName(vehicle);
     const description = vehicle ? VehicleDescription(vehicle) : "";
@@ -190,7 +203,9 @@ const VehiclePage = ({ vehicleId }: Props) => {
                         <StatCard
                             icon="fa-solid fa-chart-simple"
                             label={Screens.costs.title}
-                            value={FormatCurrency(TotalCost(records) + TotalCost(fuel))}
+                            value={FormatCurrency(
+                                TotalCost(AllCosts(records, fuel, expenses, CostsUntil(vehicle)))
+                            )}
                             onPress={() => router.push(AsHref(Links.costs(vehicle.id!)))}
                         />
                     </View>
@@ -208,6 +223,29 @@ const VehiclePage = ({ vehicleId }: Props) => {
                             label={Screens.specs.title}
                             value={String(specs.length || "Add")}
                             onPress={() => router.push(AsHref(Links.specs(vehicle.id!)))}
+                        />
+                    </View>
+
+                    <View className="flex-row gap-3">
+                        <LinkTile
+                            icon="fa-solid fa-circle-dot"
+                            label={Screens.tires.title}
+                            onPress={() => router.push(AsHref(Links.tires(vehicle.id!)))}
+                        />
+                        <LinkTile
+                            icon="fa-solid fa-route"
+                            label={Screens.trips.title}
+                            onPress={() => router.push(AsHref(Links.trips(vehicle.id!)))}
+                        />
+                        <LinkTile
+                            icon="fa-solid fa-triangle-exclamation"
+                            label={Screens.recalls.title}
+                            onPress={() => router.push(AsHref(Links.recalls(vehicle.id!)))}
+                        />
+                        <LinkTile
+                            icon="fa-solid fa-print"
+                            label="Report"
+                            onPress={() => setReporting(true)}
                         />
                     </View>
 
@@ -282,6 +320,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
                                     <MaintenanceRow
                                         key={record.id}
                                         record={record}
+                                        odometer={vehicle.odometer}
                                         unit={unit}
                                         onPress={() =>
                                             router.push(
@@ -325,7 +364,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
                                         reminder={reminder}
                                         settings={settings}
                                         onPress={() => setReminderForm(reminder)}
-                                        onDone={() => setCompleting(reminder)}
+                                        onDone={() => setPicked(reminder)}
                                     />
                                 ))
                             )}
@@ -440,6 +479,7 @@ const VehiclePage = ({ vehicleId }: Props) => {
                     onClose={() => setPrinting(false)}
                 />
             )}
+            {reporting && <ReportModal onPrint={printReport} onClose={() => setReporting(false)} />}
             {reminderForm && vehicle && (
                 <ReminderFormModal
                     reminder={reminderForm === "new" ? null : reminderForm}
@@ -455,7 +495,10 @@ const VehiclePage = ({ vehicleId }: Props) => {
                     reminder={completing}
                     unit={unit}
                     onComplete={completeReminder}
-                    onClose={() => setCompleting(null)}
+                    onClose={() => {
+                        setPicked(null);
+                        setAskedId(null);
+                    }}
                 />
             )}
         </Page>

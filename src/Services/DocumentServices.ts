@@ -3,6 +3,7 @@ import { CallDb, Rejected } from "../Lib/CallDb";
 import { DB, NowStamp, RunInTransaction } from "../Lib/Database";
 import { ValidateDocument } from "../Lib/DocumentRules";
 import { DeletePhotoFiles } from "../Lib/Photos";
+import { ClearSnoozed } from "../Lib/Snooze";
 import { DeleteAttachmentsFor, LoadAttachments, SyncAttachments } from "./AttachmentServices";
 import { SyncNotifications } from "./NotificationServices";
 import { LoadDocuments } from "./Queries";
@@ -72,6 +73,7 @@ export const SaveDocument = async (document: VehicleDocument): Promise<boolean> 
     }, null);
     if (removed === null) return false;
     DeletePhotoFiles(removed);
+    if (document.id) ClearSnoozed(`document:${document.id}`);
     await SyncNotifications();
     return true;
 };

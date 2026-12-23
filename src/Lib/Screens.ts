@@ -14,7 +14,14 @@ export const Screens = {
     specs: { title: "Specs & parts" },
     schedule: { title: "Service schedule" },
     archive: { title: "Archive vehicle" },
+    tires: { title: "Tires" },
+    trips: { title: "Trips" },
+    recalls: { title: "Recalls" },
+    search: { title: "Search" },
 };
+
+/** What can be started by holding down the app's icon. */
+export type QuickAction = "fuel" | "maintenance" | "odometer";
 
 /** The id used in a link for a record that hasn't been saved yet. */
 export const NEW_ID = "new";
@@ -24,6 +31,7 @@ export const Links = {
     garage: "/garage",
     reminders: "/reminders",
     settings: "/settings",
+    search: "/search",
     /**
      * A vehicle's page.
      * @param vehicleId The vehicle.
@@ -90,6 +98,50 @@ export const Links = {
      * @returns The path.
      */
     archive: (vehicleId: number) => `/vehicles/${vehicleId}/archive`,
+    /**
+     * A vehicle's tire log.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    tires: (vehicleId: number) => `/vehicles/${vehicleId}/tires`,
+    /**
+     * A vehicle's trips.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    trips: (vehicleId: number) => `/vehicles/${vehicleId}/trips`,
+    /**
+     * Safety recalls for a vehicle's model.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    recalls: (vehicleId: number) => `/vehicles/${vehicleId}/recalls`,
+    /**
+     * A vehicle's fuel log, with a new fill-up open.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    logFuel: (vehicleId: number) => `/vehicles/${vehicleId}/fuel?log=1`,
+    /**
+     * A vehicle's page, asking for its odometer.
+     * @param vehicleId The vehicle.
+     * @returns The path.
+     */
+    updateOdometer: (vehicleId: number) => `/vehicles/${vehicleId}?odometer=1`,
+    /**
+     * A vehicle's page, marking a reminder done.
+     * @param vehicleId The vehicle.
+     * @param reminderId The reminder.
+     * @returns The path.
+     */
+    completeReminder: (vehicleId: number, reminderId: number) =>
+        `/vehicles/${vehicleId}?done=${reminderId}`,
+    /**
+     * Picks the vehicle for something started from the app's icon.
+     * @param action What to do.
+     * @returns The path.
+     */
+    quick: (action: QuickAction) => `/quick/${action}`,
     /**
      * A new maintenance record for fixing a yellow or red inspection item.
      * @param vehicleId The vehicle.

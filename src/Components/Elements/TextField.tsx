@@ -7,6 +7,7 @@ type Props = {
     label: string;
     value: string;
     onChange: (value: string) => void;
+    onFocus?: () => void;
     onBlur?: () => void;
     onSubmit?: () => void;
     placeholder?: string;
@@ -43,6 +44,7 @@ const TextField = ({
     label,
     value,
     onChange,
+    onFocus,
     onBlur,
     onSubmit,
     placeholder,
@@ -65,6 +67,7 @@ const TextField = ({
             <TextInput
                 value={value}
                 onChangeText={onChange}
+                onFocus={onFocus}
                 onBlur={onBlur}
                 onSubmitEditing={onSubmit}
                 placeholder={placeholder}

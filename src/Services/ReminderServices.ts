@@ -1,5 +1,6 @@
 import type { Reminder } from "../Models/Reminder";
 import { CallDb, Rejected } from "../Lib/CallDb";
+import { ClearSnoozed } from "../Lib/Snooze";
 import { DB, NowStamp, RunInTransaction } from "../Lib/Database";
 import { Today } from "../Lib/Format";
 import { CompleteReminder as CompletedVersion, ValidateReminder } from "../Lib/ReminderRules";
@@ -63,6 +64,7 @@ export const SaveReminder = async (reminder: Reminder): Promise<Reminder | null>
         return (await LoadReminders(db, { reminderId: id, includeDone: true }))[0] ?? null;
     }, null);
     if (!saved) return null;
+    ClearSnoozed(`reminder:${saved.id}`);
     await CheckMileage(saved.vehicleId!);
     await SyncNotifications();
     return saved;
@@ -176,6 +178,7 @@ export const CompleteReminder = async (
         return id;
     }, null);
     if (recordId === null) return null;
+    ClearSnoozed(`reminder:${reminder.id}`);
     await CheckMileage(reminder.vehicleId);
     await SyncNotifications();
     return recordId;

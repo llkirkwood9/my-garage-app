@@ -4,6 +4,7 @@ import type { Reminder } from "../Models/Reminder";
 import type { VehicleDocument } from "../Models/VehicleDocument";
 import { EstimateDate } from "../Lib/MileageRules";
 import type { Reading } from "../Lib/MileageRules";
+import { UnderWarranty } from "../Lib/MaintenanceRules";
 import { VehicleName } from "../Lib/VehicleRules";
 
 /**
@@ -76,7 +77,9 @@ export const LoadReadings = async (
              SELECT VehicleId, ReadingDate AS Date, Odometer FROM OdometerReadings
              UNION SELECT VehicleId, ServiceDate, Odometer FROM MaintenanceRecords
              UNION SELECT VehicleId, FillDate, Odometer FROM FuelLogs
-             UNION SELECT VehicleId, InspectionDate, Odometer FROM Inspections)
+             UNION SELECT VehicleId, InspectionDate, Odometer FROM Inspections
+             UNION SELECT VehicleId, LogDate, Odometer FROM TireLogs
+             UNION SELECT VehicleId, TripDate, EndOdometer FROM Trips)
          WHERE Odometer IS NOT NULL ${vehicleId ? "AND VehicleId = ?" : ""}`,
         vehicleId ? [vehicleId] : []
     );
@@ -130,6 +133,79 @@ export const LoadReminders = async (
                       reminder.vehicleOdometer
                   ),
     }));
+};
+
+/** A warranty still running. */
+export type Warranty = {
+    recordId: number;
+    vehicleId: number;
+    vehicleName: string;
+    title: string;
+    /** yyyy-mm-dd it ends, or will probably be driven past. */
+    endDate: string;
+    /** The end is an estimate from the reading it runs out at. */
+    estimated: boolean;
+};
+
+/**
+ * Warranties still running on vehicles in the garage, with the day each ends. One that goes by
+ * odometer only, with too little driving logged to say when, is left out.
+ * @param db The database.
+ * @returns The warranties.
+ */
+export const LoadWarranties = async (db: SQLiteDatabase): Promise<Warranty[]> => {
+    const rows = await db.getAllAsync<{
+        Id: number;
+        VehicleId: number;
+        Title: string;
+        WarrantyDate: string | null;
+        WarrantyOdometer: number | null;
+        VehicleName: string;
+        VehicleYear: number | null;
+        VehicleMake: string;
+        VehicleModel: string;
+        VehicleOdometer: number | null;
+    }>(
+        `SELECT m.Id, m.VehicleId, m.Title, m.WarrantyDate, m.WarrantyOdometer, v.Name AS VehicleName,
+                v.Year AS VehicleYear, v.Make AS VehicleMake, v.Model AS VehicleModel, v.Odometer AS VehicleOdometer
+         FROM MaintenanceRecords m JOIN Vehicles v ON v.Id = m.VehicleId
+         WHERE v.ArchivedAt IS NULL AND (m.WarrantyDate IS NOT NULL OR m.WarrantyOdometer IS NOT NULL)`
+    );
+    if (rows.length === 0) return [];
+    const readings = await LoadReadings(db);
+    return rows.flatMap((row) => {
+        const running = UnderWarranty(
+            { warrantyDate: row.WarrantyDate, warrantyOdometer: row.WarrantyOdometer },
+            row.VehicleOdometer
+        );
+        if (!running) return [];
+        const reached =
+            row.WarrantyOdometer === null
+                ? null
+                : EstimateDate(
+                      row.WarrantyOdometer,
+                      readings.get(row.VehicleId) ?? [],
+                      row.VehicleOdometer
+                  );
+        const estimated = Boolean(reached && !(row.WarrantyDate && row.WarrantyDate <= reached));
+        const endDate = estimated ? reached : row.WarrantyDate;
+        if (!endDate) return [];
+        return [
+            {
+                recordId: row.Id,
+                vehicleId: row.VehicleId,
+                vehicleName: VehicleName({
+                    name: row.VehicleName,
+                    year: row.VehicleYear,
+                    make: row.VehicleMake,
+                    model: row.VehicleModel,
+                }),
+                title: row.Title,
+                endDate,
+                estimated,
+            },
+        ];
+    });
 };
 
 type FollowUpRow = {

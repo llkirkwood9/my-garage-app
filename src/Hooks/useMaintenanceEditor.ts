@@ -2,8 +2,17 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSettings } from "../Context/SettingsContext";
 import type { Attachment } from "../Models/Attachment";
+import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
 import type { Vehicle } from "../Models/Vehicle";
-import { CurrencyInput, NumberInput, ParseCurrency, ParseWholeNumber, Today } from "../Lib/Format";
+import {
+    AddMonths,
+    CurrencyInput,
+    NumberInput,
+    ParseCurrency,
+    ParseWholeNumber,
+    Today,
+} from "../Lib/Format";
+import { ServiceNames, SettleServices } from "../Lib/MaintenanceRules";
 import { Limits } from "../Lib/Limits";
 import { AddAttachments } from "../Lib/Attachments";
 import type { AttachmentSource } from "../Lib/Attachments";
@@ -12,6 +21,7 @@ import { PrintPage } from "../Lib/Print";
 import type { PrintAction } from "../Lib/Print";
 import { MaintenanceReport } from "../Lib/Reports";
 import { AsHref, Links } from "../Lib/Screens";
+import { Rejected } from "../Lib/CallDb";
 import { Toast } from "../Lib/Toast";
 import { VehicleName } from "../Lib/VehicleRules";
 import {
@@ -23,6 +33,13 @@ import { GetInspectionItem } from "../Services/InspectionServices";
 import { GetVehicle } from "../Services/VehicleServices";
 import { useUnsavedChanges } from "./UseUnsavedChanges";
 
+/** One of several services as typed. */
+export type ServiceForm = {
+    name: string;
+    category: string;
+    cost: string;
+};
+
 /** The record as typed: numbers are kept as text until saved. */
 export type MaintenanceForm = {
     title: string;
@@ -32,8 +49,18 @@ export type MaintenanceForm = {
     cost: string;
     shop: string;
     notes: string;
+    /** The services when there are several; empty for one, which is the record itself. */
+    items: ServiceForm[];
+    warranty: boolean;
+    /** Whether the warranty has a last day. */
+    warrantyByDate: boolean;
+    warrantyDate: string;
+    warrantyOdometer: string;
     attachments: Attachment[];
 };
+
+/** How long a new warranty is until it's changed. */
+const WARRANTY_MONTHS = 12;
 
 const EMPTY: MaintenanceForm = {
     title: "",
@@ -43,8 +70,36 @@ const EMPTY: MaintenanceForm = {
     cost: "",
     shop: "",
     notes: "",
+    items: [],
+    warranty: false,
+    warrantyByDate: true,
+    warrantyDate: AddMonths(Today(), WARRANTY_MONTHS),
+    warrantyOdometer: "",
     attachments: [],
 };
+
+/**
+ * The form as a record. Amounts that aren't numbers stay NaN, which checking refuses.
+ * @param form The form.
+ * @returns The record, without its ids.
+ */
+const ToRecord = (form: MaintenanceForm): MaintenanceRecord => ({
+    title: form.title,
+    category: form.category,
+    serviceDate: form.serviceDate,
+    odometer: ParseWholeNumber(form.odometer),
+    costCents: ParseCurrency(form.cost),
+    items: form.items.map(({ name, category, cost }) => ({
+        name,
+        category,
+        costCents: ParseCurrency(cost),
+    })),
+    warrantyDate: form.warranty && form.warrantyByDate ? form.warrantyDate : null,
+    warrantyOdometer: form.warranty ? ParseWholeNumber(form.warrantyOdometer) : null,
+    shop: form.shop,
+    notes: form.notes,
+    attachments: form.attachments,
+});
 
 /**
  * The maintenance record screen: one record's details and receipts, new or existing.
@@ -107,14 +162,28 @@ export const useMaintenanceEditor = (
         if (!record || record.vehicleId !== vehicleId) {
             setNotFound(true);
         } else {
+            const items = record.items ?? [];
+            const warranty = Boolean(record.warrantyDate || record.warrantyOdometer);
             begin({
-                title: record.title ?? "",
+                // One made from the services' names is made again when they change.
+                title: items.length && record.title === ServiceNames(items) ? "" : record.title!,
                 category: record.category ?? "",
                 serviceDate: record.serviceDate ?? Today(),
                 odometer: NumberInput(record.odometer),
                 cost: CurrencyInput(record.costCents),
                 shop: record.shop ?? "",
                 notes: record.notes ?? "",
+                items: items.map((item) => ({
+                    name: item.name,
+                    category: item.category ?? "",
+                    cost: CurrencyInput(item.costCents),
+                })),
+                warranty,
+                warrantyByDate: !warranty || Boolean(record.warrantyDate),
+                warrantyDate:
+                    record.warrantyDate ??
+                    AddMonths(record.serviceDate ?? Today(), WARRANTY_MONTHS),
+                warrantyOdometer: NumberInput(record.warrantyOdometer),
                 attachments: record.attachments ?? [],
             });
         }
@@ -132,6 +201,46 @@ export const useMaintenanceEditor = (
      */
     const setField = <K extends keyof MaintenanceForm>(field: K, value: MaintenanceForm[K]) =>
         setForm((current) => ({ ...current, [field]: value }));
+
+    /**
+     * Adds a service. The first time, what is there already becomes the first of two.
+     */
+    const addService = () =>
+        setForm((current) => {
+            const blank = { name: "", category: "", cost: "" };
+            if (current.items.length) return { ...current, items: [...current.items, blank] };
+            const { title, category, cost } = current;
+            return {
+                ...current,
+                title: "",
+                category: "",
+                cost: "",
+                items: [{ name: title, category, cost }, blank],
+            };
+        });
+
+    /**
+     * Changes one of the services.
+     * @param index Which one.
+     * @param changes What changed.
+     */
+    const changeService = (index: number, changes: Partial<ServiceForm>) =>
+        setForm((current) => ({
+            ...current,
+            items: current.items.map((item, i) => (i === index ? { ...item, ...changes } : item)),
+        }));
+
+    /**
+     * Takes a service off. When one is left, it becomes the record itself again.
+     * @param index Which one.
+     */
+    const removeService = (index: number) =>
+        setForm((current) => {
+            const items = current.items.filter((_, i) => i !== index);
+            if (items.length > 1) return { ...current, items };
+            const [{ name, category, cost }] = items;
+            return { ...current, title: current.title || name, category, cost, items: [] };
+        });
 
     /**
      * Adds receipts from the camera, library or files.
@@ -168,22 +277,14 @@ export const useMaintenanceEditor = (
      */
     const save = async (): Promise<boolean> => {
         if (!vehicleId) return false;
-        const odometer = ParseWholeNumber(form.odometer);
-        const costCents = ParseCurrency(form.cost);
+        const record = ToRecord(form);
+        if (form.warranty && !record.warrantyDate && record.warrantyOdometer === null) {
+            Rejected("Give the warranty an end date or odometer.");
+            return false;
+        }
         setSaving(true);
         const saved = await SaveMaintenance(
-            {
-                id: recordId ?? undefined,
-                vehicleId,
-                title: form.title,
-                category: form.category,
-                serviceDate: form.serviceDate,
-                odometer,
-                costCents,
-                shop: form.shop,
-                notes: form.notes,
-                attachments: form.attachments,
-            },
+            { ...record, id: recordId ?? undefined, vehicleId },
             recordId ? null : repairedItemId
         );
         setSaving(false);
@@ -216,15 +317,15 @@ export const useMaintenanceEditor = (
      */
     const print = async (action: PrintAction, includePhotos: boolean) => {
         if (!vehicle) return;
+        const typed = SettleServices(ToRecord(form));
         const record = {
-            title: form.title || "Maintenance",
-            category: form.category,
-            serviceDate: form.serviceDate,
-            odometer: ParseWholeNumber(form.odometer) || null,
-            costCents: ParseCurrency(form.cost) || null,
-            shop: form.shop,
-            notes: form.notes,
-            attachments: form.attachments,
+            ...typed,
+            title: typed.title || "Maintenance",
+            // Half-typed numbers are left out rather than printed as errors.
+            odometer: typed.odometer || null,
+            costCents: typed.costCents || null,
+            warrantyOdometer: typed.warrantyOdometer || null,
+            items: typed.items?.map((item) => ({ ...item, costCents: item.costCents || null })),
         };
         const html = await MaintenanceReport(
             vehicle,
@@ -249,6 +350,9 @@ export const useMaintenanceEditor = (
         isNew: !recordId,
         settings,
         setField,
+        addService,
+        changeService,
+        removeService,
         addAttachments,
         removeAttachment,
         save,

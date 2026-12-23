@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState, Linking } from "react-native";
 import { useSettings } from "../Context/SettingsContext";
 import type { Settings } from "../Models/Settings";
+import { Authenticate, HasScreenLock } from "../Lib/AppLock";
 import { Rejected } from "../Lib/CallDb";
 import { NumberInput, ParseWholeNumber } from "../Lib/Format";
 import { NotificationsAllowed } from "../Lib/Notifications";
@@ -73,6 +74,19 @@ export const useSettingsPage = () => {
         await SyncNotifications();
         await loadStatus();
         return true;
+    };
+
+    /**
+     * Turns the app's lock on or off, once its owner has shown it's them.
+     * @param appLock On or off.
+     */
+    const setAppLock = async (appLock: boolean) => {
+        if (appLock && !(await HasScreenLock())) {
+            Toast.Warning("Set up a screen lock on this device first.");
+            return;
+        }
+        if (await Authenticate(appLock ? "Turn on the app lock" : "Turn off the app lock"))
+            await save({ appLock });
     };
 
     /**
@@ -178,6 +192,7 @@ export const useSettingsPage = () => {
         allowed,
         scheduled,
         save,
+        setAppLock,
         setNumber,
         commitNumber,
         enableNotifications,

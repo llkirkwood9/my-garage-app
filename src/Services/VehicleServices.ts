@@ -5,8 +5,11 @@ import { DB, NowStamp, RunInTransaction } from "../Lib/Database";
 import { Today } from "../Lib/Format";
 import { DeletePhotoFiles, PhotoUri } from "../Lib/Photos";
 import { ValidateSale, ValidateVehicle } from "../Lib/VehicleRules";
+import { ClearSnoozed } from "../Lib/Snooze";
+import type { Reading } from "../Lib/MileageRules";
 import { DeleteAttachmentsFor } from "./AttachmentServices";
 import { CheckMileage, SyncNotifications } from "./NotificationServices";
+import { LoadReadings } from "./Queries";
 
 type VehicleRow = {
     Id: number;
@@ -92,6 +95,7 @@ export const RaiseOdometer = async (
         [reading, vehicleId, reading]
     );
     const raised = result.changes > 0;
+    if (raised) ClearSnoozed(`odometer:${vehicleId}`);
     if (raised && loggedOn) await LogReading(db, vehicleId, reading, loggedOn);
     return raised;
 };
@@ -134,6 +138,18 @@ export const GetVehicle = async (id: number): Promise<Vehicle | null> =>
         },
         null,
         "The vehicle couldn't be loaded."
+    );
+
+/**
+ * A vehicle's dated odometer readings, wherever they were logged.
+ * @param vehicleId The vehicle.
+ * @returns The readings; empty on failure.
+ */
+export const GetReadings = async (vehicleId: number): Promise<Reading[]> =>
+    CallDb(
+        async () => (await LoadReadings(DB(), vehicleId)).get(vehicleId) ?? [],
+        [],
+        "The odometer readings couldn't be loaded."
     );
 
 //*** POST METHODS ***//

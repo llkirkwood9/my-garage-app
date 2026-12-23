@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useSettings } from "../Context/SettingsContext";
+import type { Expense } from "../Models/Expense";
 import type { FollowUp, Inspection } from "../Models/Inspection";
 import type { FuelLog } from "../Models/FuelLog";
 import type { MaintenanceRecord } from "../Models/MaintenanceRecord";
@@ -12,7 +13,9 @@ import { MaintenanceCsv } from "../Lib/Csv";
 import { ShareCsv } from "../Lib/ShareFile";
 import { PrintPage } from "../Lib/Print";
 import type { PrintAction } from "../Lib/Print";
-import { MaintenanceReport } from "../Lib/Reports";
+import { CostsUntil } from "../Lib/CostRules";
+import { MaintenanceReport, VehicleReport } from "../Lib/Reports";
+import type { ReportSections } from "../Lib/Reports";
 import { STATE_ORDER, ReminderStateOf } from "../Lib/ReminderRules";
 import { AsHref, Links } from "../Lib/Screens";
 import { Toast } from "../Lib/Toast";
@@ -20,7 +23,8 @@ import { VehicleName } from "../Lib/VehicleRules";
 import { GetDocuments } from "../Services/DocumentServices";
 import { GetSpecs } from "../Services/SpecServices";
 import { GetFuelLogs } from "../Services/FuelServices";
-import { GetFollowUps, GetInspections } from "../Services/InspectionServices";
+import { GetExpenses } from "../Services/ExpenseServices";
+import { GetFollowUps, GetInspection, GetInspections } from "../Services/InspectionServices";
 import { GetMaintenance } from "../Services/MaintenanceServices";
 import { GetReminders } from "../Services/ReminderServices";
 import {
@@ -45,6 +49,7 @@ export const useVehicle = (vehicleId: number | null) => {
     const [inspections, setInspections] = useState<Inspection[]>([]);
     const [followUps, setFollowUps] = useState<FollowUp[]>([]);
     const [fuel, setFuel] = useState<FuelLog[]>([]);
+    const [expenses, setExpenses] = useState<Expense[]>([]);
     const [documents, setDocuments] = useState<VehicleDocument[]>([]);
     const [specs, setSpecs] = useState<Spec[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
@@ -60,8 +65,8 @@ export const useVehicle = (vehicleId: number | null) => {
             setLoading(false);
             return;
         }
-        const [found, history, open, checks, flagged, fills, papers, reference] = await Promise.all(
-            [
+        const [found, history, open, checks, flagged, fills, papers, reference, others] =
+            await Promise.all([
                 GetVehicle(vehicleId),
                 GetMaintenance(vehicleId),
                 GetReminders(vehicleId),
@@ -70,8 +75,8 @@ export const useVehicle = (vehicleId: number | null) => {
                 GetFuelLogs(vehicleId),
                 GetDocuments(vehicleId),
                 GetSpecs(vehicleId),
-            ]
-        );
+                GetExpenses(vehicleId),
+            ]);
         setVehicle(found);
         setNotFound(!found);
         setRecords(history);
@@ -87,6 +92,7 @@ export const useVehicle = (vehicleId: number | null) => {
         setFuel(fills);
         setDocuments(papers);
         setSpecs(reference);
+        setExpenses(others);
         setLoading(false);
     }, [vehicleId, settings]);
 
@@ -157,6 +163,30 @@ export const useVehicle = (vehicleId: number | null) => {
     };
 
     /**
+     * Prints or shares a report on the whole vehicle.
+     * @param action Print, or share a PDF.
+     * @param sections What goes in it.
+     */
+    const printReport = async (action: PrintAction, sections: ReportSections) => {
+        if (!vehicle) return;
+        const latest = sections.inspection ? inspections[0] : undefined;
+        const html = await VehicleReport(
+            vehicle,
+            {
+                specs,
+                records: sections.photos ? await GetMaintenance(vehicle.id!, true) : records,
+                inspection: latest ? await GetInspection(latest.id!) : null,
+                fuel,
+                expenses,
+                until: CostsUntil(vehicle),
+            },
+            settings.distanceUnit,
+            sections
+        );
+        await PrintPage(html, `${VehicleName(vehicle)} report`, action);
+    };
+
+    /**
      * Shares the maintenance history as a spreadsheet file.
      */
     const exportHistory = () =>
@@ -183,6 +213,7 @@ export const useVehicle = (vehicleId: number | null) => {
         inspections,
         followUps,
         fuel,
+        expenses,
         documents,
         specs,
         loading,
@@ -195,6 +226,7 @@ export const useVehicle = (vehicleId: number | null) => {
         deleteVehicle,
         updateOdometer,
         printHistory,
+        printReport,
         exportHistory,
         unarchive,
         ...actions,

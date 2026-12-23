@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { MigrateDatabase, DB } from "../Lib/Database";
-import { ConfigureNotifications, NotificationsAllowed } from "../Lib/Notifications";
+import { ConfigureNotifications, NotificationsAllowed, PressedUrl } from "../Lib/Notifications";
 import { DeleteUnusedPhotos, LoadPhotos } from "../Lib/Photos";
 import { AsHref } from "../Lib/Screens";
 import { LoadPhotoNamesInUse } from "../Services/AttachmentServices";
@@ -58,8 +58,8 @@ const useNativeNotificationLinks = (ready: boolean): void => {
 
     useEffect(() => {
         if (!ready || !response) return;
-        const url = response.notification.request.content.data?.url;
-        if (typeof url === "string" && url.startsWith("/")) router.push(AsHref(url));
+        const url = PressedUrl(response);
+        if (url) router.push(AsHref(url));
         Notifications.clearLastNotificationResponse();
     }, [ready, response]);
 };

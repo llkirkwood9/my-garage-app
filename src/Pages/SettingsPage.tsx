@@ -9,6 +9,7 @@ import SegmentedControl from "../Components/Elements/SegmentedControl";
 import SelectField from "../Components/Elements/SelectField";
 import Text from "../Components/Elements/Text";
 import TextField from "../Components/Elements/TextField";
+import ToggleRow from "../Components/Elements/ToggleRow";
 import { useSettingsPage } from "../Hooks/useSettingsPage";
 import type { DistanceUnit, ThemeChoice } from "../Models/Settings";
 import { FormatHour, FormatShortDate } from "../Lib/Format";
@@ -28,6 +29,7 @@ const SettingsPage = () => {
         allowed,
         scheduled,
         save,
+        setAppLock,
         setNumber,
         commitNumber,
         enableNotifications,
@@ -170,6 +172,19 @@ const SettingsPage = () => {
                     />
                 </Card>
             </View>
+
+            {Platform.OS !== "web" && (
+                <View className="gap-2">
+                    <SectionHeader title="Security" />
+                    <Card>
+                        <ToggleRow
+                            label="Lock the app"
+                            value={settings.appLock}
+                            onChange={setAppLock}
+                        />
+                    </Card>
+                </View>
+            )}
 
             <View className="gap-2">
                 <SectionHeader

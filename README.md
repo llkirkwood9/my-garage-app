@@ -1,14 +1,23 @@
 # Wrenchkeeper
 
 A fully local Expo / React Native app for tracking vehicle maintenance. Everything is kept on the device:
-SQLite for data, the app's document folder for photos and files. There is no server and no account.
+SQLite for data, the app's document folder for photos and files. There is no server and no account. The only
+internet use is NHTSA's public VIN and recall lookups (`src/Lib/Nhtsa.ts`), each only when its button is tapped.
 
 ## Features
 
-- **Multiple vehicles**, each with a photo, VIN, plate and odometer.
-- **Maintenance history** with category, date, odometer, cost, shop, notes and receipts.
+- **Multiple vehicles**, each with a photo, VIN, plate and odometer. A typed or scanned VIN can fill in the
+  year, make, model and trim.
+- **Maintenance history** with category, date, odometer, cost, shop, notes and receipts. One record can hold
+  several services, each with its own category and cost. Services and shops used before are suggested.
+- **Warranties** on a record, by date, odometer or both, with a notification before one runs out.
 - **Fuel log** with economy (mpg or L/100 km) between full tanks.
-- **Costs** by category, fuel included, for all time, 12 months or this year.
+- **Costs** by month and category, and per mile, for all time, 12 months or this year.
+- **Other expenses** such as insurance and parking, once or repeating.
+- **Tires**: tread and pressure per wheel, rotations and new sets, with an estimate of when they'll need replacing.
+- **Trips** by purpose, with the distance driven for each.
+- **Recalls** for a vehicle's model, each of which can become a reminder.
+- **Search** across every vehicle, archived ones included.
 - **Reminders** due by date, by odometer, or whichever comes first, optionally repeating. Marking one
   done rolls it forward and can log it as maintenance.
 - **Inspections** from an editable standard checklist, each item Green / Yellow / Red / N/A with
@@ -27,8 +36,10 @@ SQLite for data, the app's document folder for photos and files. There is no ser
 - **CSV export** of a vehicle's maintenance history.
 - **Local notifications**: a heads-up before and on each due date, inspection follow-ups, document expiry, and an
   alert when a logged odometer reading reaches a mileage reminder. Tapping one opens the vehicle or
-  inspection.
-- **Printing**: a vehicle's maintenance history, a single record, or an inspection, with or without
+  inspection; Snooze brings it back tomorrow, and Done on a reminder opens the sheet that marks it done.
+- **App lock** (off by default) with the device's face, fingerprint or passcode.
+- **Icon shortcuts**: hold the app's icon to log fuel or maintenance, or update an odometer.
+- **Printing**: a full vehicle report with the sections you pick, a vehicle's maintenance history, a single record, or an inspection, with or without
   attachments, to a printer (AirPrint / Android print) or as a shareable PDF.
 - **Backup and restore**: one `.wrenchkeeper` file with every record, attachment and setting, saved through the
   share sheet. Restoring replaces what is in the app.
@@ -50,7 +61,8 @@ npx expo start --go
 
 Scan the QR code with the phone. Local notifications work in Expo Go, with a warning that remote
 push doesn't (the app doesn't use it). The app's own icon, splash screen and permission messages
-only show in a development build:
+only show in a development build, and the icon
+shortcuts only work in one:
 
 ```powershell
 npx eas-cli@latest build --profile development --platform ios
@@ -58,7 +70,7 @@ npx expo start
 ```
 
 Or locally on a Mac / with Android Studio: `npx expo run:ios` / `npx expo run:android`. Make a new
-development build after an SDK upgrade.
+development build after an SDK upgrade or a new native package.
 
 ### In a browser
 
@@ -74,7 +86,7 @@ opens the app at http://localhost:8081. `npx expo export --platform web` builds 
 - The database is opened asynchronously there, because SQLite's synchronous calls need a
   cross-origin isolated page; `RunInTransaction` stands in for exclusive transactions, which the
   web build doesn't have.
-- No notifications; reminders and follow-ups show on the Reminders tab.
+- No notifications, app lock, icon shortcuts or VIN scanning; reminders and follow-ups show on the Reminders tab.
 - Photos come from the file picker (or the camera on a phone browser).
 - Print opens the browser's print dialog, which also saves PDFs.
 

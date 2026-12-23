@@ -32,7 +32,19 @@ const GaragePage = () => {
                         : undefined
                 }
                 actions={
-                    <Button text="Add" icon="fa-solid fa-plus" onClick={() => setAdding(true)} />
+                    <View className="flex-row gap-2">
+                        <Button
+                            icon="fa-solid fa-magnifying-glass"
+                            title="Search"
+                            onClick={() => router.push(AsHref(Links.search))}
+                            className="bg-zinc-600 px-4 dark:bg-zinc-600"
+                        />
+                        <Button
+                            text="Add"
+                            icon="fa-solid fa-plus"
+                            onClick={() => setAdding(true)}
+                        />
+                    </View>
                 }
             />
 

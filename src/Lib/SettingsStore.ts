@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: Required<Settings> = {
     notifyHour: 9,
     distanceUnit: "mi",
     theme: "system",
+    appLock: false,
 };
 
 type Listener = (settings: Required<Settings>) => void;

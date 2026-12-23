@@ -20,8 +20,12 @@ import { SyncNotifications } from "./NotificationServices";
 const TABLES = [
     "Vehicles",
     "MaintenanceRecords",
+    "MaintenanceItems",
     "FuelLogs",
     "OdometerReadings",
+    "Expenses",
+    "TireLogs",
+    "Trips",
     "Reminders",
     "Inspections",
     "InspectionItems",
@@ -125,6 +129,8 @@ export const RestoreBackup = async (backup: OpenBackup): Promise<boolean> => {
     // What the app holds now was last backed up when that file was made.
     WriteStored(StorageKeys.lastBackup, backup.data.date);
 
+    // Put-off notifications were about what has just been replaced.
+    WriteStored(StorageKeys.snoozed, []);
     const settings = KnownSettings(backup.data.settings);
     if (ValidateSettings(settings) === null) WriteSettings(settings);
     await CallDb(async () => DeleteUnusedPhotos(await LoadPhotoNamesInUse(DB())), undefined);
@@ -141,6 +147,8 @@ const KnownSettings = (saved?: Settings): Required<Settings> => {
     const merged = { ...DEFAULT_SETTINGS, ...saved };
     return {
         ...merged,
+        // The lock belongs to this device, so a backup neither sets nor removes it.
+        appLock: ReadSettings().appLock,
         distanceUnit: merged.distanceUnit === "km" ? "km" : "mi",
         theme: merged.theme === "light" || merged.theme === "dark" ? merged.theme : "system",
     };

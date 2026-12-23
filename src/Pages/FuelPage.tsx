@@ -16,15 +16,17 @@ import NotFoundPage from "./NotFoundPage";
 
 type Props = {
     vehicleId: number | null;
+    /** Starts with a new fill-up open. */
+    openForm?: boolean;
 };
 
 /**
  * A vehicle's fill-ups, with the economy between full tanks.
  */
-const FuelPage = ({ vehicleId }: Props) => {
+const FuelPage = ({ vehicleId, openForm = false }: Props) => {
     const { vehicle, fuel, loading, notFound, unit, saveFuel, deleteFuel } =
         useVehicleCosts(vehicleId);
-    const [form, setForm] = useState<FuelLog | "new" | null>(null);
+    const [form, setForm] = useState<FuelLog | "new" | null>(openForm ? "new" : null);
 
     if (notFound) return <NotFoundPage what="That vehicle" />;
 
@@ -61,7 +63,7 @@ const FuelPage = ({ vehicleId }: Props) => {
                 </>
             )}
 
-            {form && (
+            {form && !loading && (
                 <FuelFormModal
                     log={form === "new" ? null : form}
                     unit={unit}

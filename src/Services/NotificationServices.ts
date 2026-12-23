@@ -11,12 +11,20 @@ import {
     NotifyNow,
     ReplaceScheduled,
     ScheduledCount,
+    SnoozeIdentifier,
 } from "../Lib/Notifications";
 import type { PlannedNotification } from "../Lib/Notifications";
 import { AtHour, MileageStage, ReminderFireTimes } from "../Lib/ReminderRules";
 import { Links } from "../Lib/Screens";
+import { ReadSnoozed } from "../Lib/Snooze";
 import { ReadSettings } from "../Lib/SettingsStore";
-import { LoadDocuments, LoadFollowUps, LoadReadings, LoadReminders } from "./Queries";
+import {
+    LoadDocuments,
+    LoadFollowUps,
+    LoadReadings,
+    LoadReminders,
+    LoadWarranties,
+} from "./Queries";
 
 /** Syncs run one after another, so two saves close together can't interleave their schedules. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -25,8 +33,8 @@ let queue: Promise<unknown> = Promise.resolve();
 
 /**
  * Rebuilds every scheduled notification from the database: each reminder's heads-up and due-day
- * notifications, each open yellow or red item's follow-up, each document's expiry, and prompts to
- * update the odometer. Called after anything that changes them, and at start-up. Quietly does
+ * notifications, each open yellow or red item's follow-up, each document's expiry,
+ * warranties running out, and prompts to update the odometer. Called after anything that changes them, and at start-up. Quietly does
  * nothing when notifications aren't allowed.
  * @returns How many are scheduled, or null when it failed.
  */
@@ -48,7 +56,7 @@ export const SyncNotifications = (): Promise<number | null> => {
                                 : `${reminder.title} is due`,
                             body: `${reminder.vehicleName} - due ${FormatShortDate(reminder.dueDate)}`,
                             at: time.at,
-                            url: Links.vehicle(reminder.vehicleId!),
+                            ...ReminderTarget(reminder),
                         });
                     }
                 }
@@ -56,17 +64,20 @@ export const SyncNotifications = (): Promise<number | null> => {
                 planned.push(...MileageNotifications(reminders, settings));
                 planned.push(...(await OdometerNudges(db, reminders, settings)));
 
-                for (const item of await LoadFollowUps(db)) {
+                const followUps = await LoadFollowUps(db);
+                for (const item of followUps) {
                     if (!item.followUpDate) continue;
                     planned.push({
                         title: `Check ${item.name}`,
                         body: `${item.vehicleName} - marked ${STATUS_LOOKS[item.status!].label.toLowerCase()} on ${FormatShortDate(item.inspectionDate)}`,
                         at: AtHour(item.followUpDate, settings.notifyHour),
                         url: Links.inspection(item.vehicleId!, item.inspectionId!),
+                        key: `item:${item.itemId}`,
                     });
                 }
 
-                for (const document of await LoadDocuments(db)) {
+                const documents = await LoadDocuments(db);
+                for (const document of documents) {
                     const expiry = { dueDate: document.expiryDate };
                     for (const time of ReminderFireTimes(expiry, settings)) {
                         planned.push({
@@ -76,9 +87,39 @@ export const SyncNotifications = (): Promise<number | null> => {
                             body: `${document.vehicleName} - ${FormatShortDate(document.expiryDate)}`,
                             at: time.at,
                             url: Links.document(document.vehicleId!, document.id!),
+                            key: `document:${document.id}`,
                         });
                     }
                 }
+
+                const warranties = await LoadWarranties(db);
+                for (const warranty of warranties) {
+                    for (const time of ReminderFireTimes({ dueDate: warranty.endDate }, settings)) {
+                        planned.push({
+                            title: `${warranty.title} warranty ends ${time.early || warranty.estimated ? "soon" : "today"}`,
+                            body: `${warranty.vehicleName} - ${warranty.estimated ? "around " : ""}${FormatShortDate(warranty.endDate)}`,
+                            at: time.at,
+                            url: Links.maintenance(warranty.vehicleId, warranty.recordId),
+                            key: `warranty:${warranty.recordId}`,
+                        });
+                    }
+                }
+
+                // Snoozed ones come back only while what they are about is still open.
+                const open = new Set([
+                    ...reminders.map((r) => `reminder:${r.id}`),
+                    ...reminders.map((r) => `odometer:${r.vehicleId}`),
+                    ...followUps.map((f) => `item:${f.itemId}`),
+                    ...documents.map((d) => `document:${d.id}`),
+                    ...warranties.map((w) => `warranty:${w.recordId}`),
+                ]);
+                for (const snoozed of ReadSnoozed())
+                    if (open.has(snoozed.key))
+                        planned.push({
+                            ...snoozed,
+                            at: new Date(snoozed.at),
+                            identifier: SnoozeIdentifier(snoozed.key),
+                        });
 
                 return ReplaceScheduled(planned);
             },
@@ -89,6 +130,17 @@ export const SyncNotifications = (): Promise<number | null> => {
     queue = run;
     return run;
 };
+
+/**
+ * What a reminder's notification opens, and its Done button.
+ * @param reminder The reminder.
+ * @returns The links and what it is about.
+ */
+const ReminderTarget = (reminder: Reminder) => ({
+    url: Links.vehicle(reminder.vehicleId!),
+    key: `reminder:${reminder.id}`,
+    doneUrl: Links.completeReminder(reminder.vehicleId!, reminder.id!),
+});
 
 /**
  * Notifications for when reminders will probably reach their due odometer. One whose due date
@@ -113,7 +165,7 @@ const MileageNotifications = (
                     : `${reminder.title} is probably due`,
                 body: `${reminder.vehicleName} - due at ${FormatDistance(reminder.dueOdometer, settings.distanceUnit)}, around ${FormatShortDate(reminder.estimatedDate)}`,
                 at: time.at,
-                url: Links.vehicle(reminder.vehicleId!),
+                ...ReminderTarget(reminder),
             }))
         );
 
@@ -142,7 +194,8 @@ const OdometerNudges = async (
             title: "Update the odometer",
             body: vehicleName,
             at: AtHour(date, settings.notifyHour),
-            url: Links.vehicle(vehicleId),
+            url: Links.updateOdometer(vehicleId),
+            key: `odometer:${vehicleId}`,
         }));
     });
 };
@@ -172,11 +225,11 @@ export const CheckMileage = async (vehicleId: number): Promise<void> => {
             ]);
             if (!allowed) continue;
             const due = FormatDistance(reminder.dueOdometer, settings.distanceUnit);
-            await NotifyNow(
-                stage === 2 ? `${reminder.title} is due` : `${reminder.title} coming up`,
-                `${reminder.vehicleName} - due at ${due}`,
-                Links.vehicle(vehicleId)
-            );
+            await NotifyNow({
+                title: stage === 2 ? `${reminder.title} is due` : `${reminder.title} coming up`,
+                body: `${reminder.vehicleName} - due at ${due}`,
+                ...ReminderTarget(reminder),
+            });
         }
     }, undefined);
 };
@@ -191,7 +244,11 @@ export const SendTestNotification = async (): Promise<boolean> =>
     CallDb(
         async () => {
             if (!(await NotificationsAllowed(true))) return false;
-            await NotifyNow("Wrenchkeeper", "Notifications are working.", Links.settings);
+            await NotifyNow({
+                title: "Wrenchkeeper",
+                body: "Notifications are working.",
+                url: Links.settings,
+            });
             return true;
         },
         false,

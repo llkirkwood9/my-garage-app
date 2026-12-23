@@ -1,5 +1,9 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import { AddDays, Today } from "./Format";
+import { AtHour } from "./ReminderRules";
+import { ReadSettings } from "./SettingsStore";
+import { SaveSnoozed } from "./Snooze";
 
 /** The Android channel every notification goes through, so it can be turned off in one place. */
 const CHANNEL_ID = "reminders";
@@ -10,17 +14,33 @@ const CHANNEL_ID = "reminders";
  */
 export const MAX_SCHEDULED = 60;
 
-/** A notification to schedule. `url` is the screen a tap opens. */
-export type PlannedNotification = {
+/** The buttons a notification has: Snooze, and Done on a reminder. */
+const CATEGORIES = { snooze: "snooze", reminder: "reminder" };
+const SNOOZE = "SNOOZE";
+const DONE = "DONE";
+
+/** What a notification says and does. */
+export type NotificationDetails = {
     title: string;
     body: string;
-    at: Date;
+    /** The screen a tap opens. */
     url: string;
+    /** What it is about, such as "reminder:5"; with one, it can be snoozed. */
+    key?: string;
+    /** For a reminder, the screen its Done button opens. */
+    doneUrl?: string;
+};
+
+/** A notification to schedule. */
+export type PlannedNotification = NotificationDetails & {
+    at: Date;
+    /** Set for a snoozed one, so scheduling it twice leaves one. */
+    identifier?: string;
 };
 
 /**
- * Sets how notifications show while the app is open (as a banner, with sound) and creates the
- * Android channel. Run once at start-up.
+ * Sets how notifications show while the app is open (as a banner, with sound), their buttons, and
+ * the Android channel. Run once at start-up.
  */
 export const ConfigureNotifications = async (): Promise<void> => {
     Notifications.setNotificationHandler({
@@ -31,6 +51,19 @@ export const ConfigureNotifications = async (): Promise<void> => {
             shouldSetBadge: false,
         }),
     });
+    if (Platform.OS === "web") return;
+    const snooze = {
+        identifier: SNOOZE,
+        buttonTitle: "Snooze",
+        options: { opensAppToForeground: false },
+    };
+    const done = {
+        identifier: DONE,
+        buttonTitle: "Done",
+        options: { opensAppToForeground: true },
+    };
+    await Notifications.setNotificationCategoryAsync(CATEGORIES.snooze, [snooze]);
+    await Notifications.setNotificationCategoryAsync(CATEGORIES.reminder, [snooze, done]);
     if (Platform.OS === "android") {
         await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
             name: "Maintenance reminders",
@@ -56,6 +89,83 @@ export const NotificationsAllowed = async (ask: boolean): Promise<boolean> => {
 };
 
 /**
+ * A notification as the system takes it.
+ * @param details What it says and does.
+ * @returns The content.
+ */
+const Content = ({
+    title,
+    body,
+    url,
+    key,
+    doneUrl,
+}: NotificationDetails): Notifications.NotificationContentInput => ({
+    title,
+    body,
+    data: { url, key, doneUrl },
+    categoryIdentifier: doneUrl ? CATEGORIES.reminder : key ? CATEGORIES.snooze : undefined,
+});
+
+/**
+ * Schedules a notification.
+ * @param planned The notification.
+ */
+const Schedule = async (planned: PlannedNotification): Promise<void> => {
+    await Notifications.scheduleNotificationAsync({
+        identifier: planned.identifier,
+        content: Content(planned),
+        trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: planned.at,
+            channelId: CHANNEL_ID,
+        },
+    });
+};
+
+/**
+ * The name a snoozed notification is scheduled under.
+ * @param key What it is about.
+ * @returns The identifier.
+ */
+export const SnoozeIdentifier = (key: string): string => `snoozed-${key}`;
+
+/**
+ * Handles a press of Snooze: the notification comes back tomorrow, at the hour they are sent.
+ * Any other press is left alone.
+ * @param response What was pressed, on which notification.
+ */
+export const SnoozeNotification = async (
+    response: Notifications.NotificationResponse
+): Promise<void> => {
+    if (response.actionIdentifier !== SNOOZE) return;
+    const { identifier, content } = response.notification.request;
+    const { key, url, doneUrl } = (content.data ?? {}) as Partial<NotificationDetails>;
+    if (!key || !url) return;
+    try {
+        const at = AtHour(AddDays(Today(), 1), ReadSettings().notifyHour);
+        const details = { key, url, doneUrl, title: content.title ?? "", body: content.body ?? "" };
+        SaveSnoozed({ ...details, at: at.toISOString() });
+        await Schedule({ ...details, at, identifier: SnoozeIdentifier(key) });
+        await Notifications.dismissNotificationAsync(identifier);
+    } catch (error) {
+        console.warn("Snoozing failed", error);
+    }
+};
+
+/**
+ * The screen a press on a notification opens: the reminder's sheet for Done, nothing for Snooze.
+ * @param response What was pressed, on which notification.
+ * @returns The path, or null when there is none.
+ */
+export const PressedUrl = (response: Notifications.NotificationResponse): string | null => {
+    if (response.actionIdentifier === SNOOZE) return null;
+    const { url, doneUrl } = (response.notification.request.content.data ??
+        {}) as Partial<NotificationDetails>;
+    const target = response.actionIdentifier === DONE ? doneUrl : url;
+    return typeof target === "string" && target.startsWith("/") ? target : null;
+};
+
+/**
  * Replaces everything scheduled with a new plan, soonest first, up to the iOS limit.
  * @param planned Everything that should be scheduled.
  * @returns How many were scheduled.
@@ -67,32 +177,17 @@ export const ReplaceScheduled = async (planned: PlannedNotification[]): Promise<
         .filter((n) => n.at.getTime() > now)
         .sort((a, b) => a.at.getTime() - b.at.getTime())
         .slice(0, MAX_SCHEDULED);
-    for (const notification of upcoming) {
-        await Notifications.scheduleNotificationAsync({
-            content: {
-                title: notification.title,
-                body: notification.body,
-                data: { url: notification.url },
-            },
-            trigger: {
-                type: Notifications.SchedulableTriggerInputTypes.DATE,
-                date: notification.at,
-                channelId: CHANNEL_ID,
-            },
-        });
-    }
+    for (const notification of upcoming) await Schedule(notification);
     return upcoming.length;
 };
 
 /**
  * Shows a notification now, such as when an odometer reading passes a reminder.
- * @param title The headline.
- * @param body The detail.
- * @param url The screen a tap opens.
+ * @param details What it says and does.
  */
-export const NotifyNow = async (title: string, body: string, url: string): Promise<void> => {
+export const NotifyNow = async (details: NotificationDetails): Promise<void> => {
     await Notifications.scheduleNotificationAsync({
-        content: { title, body, data: { url } },
+        content: Content(details),
         trigger: Platform.OS === "android" ? { channelId: CHANNEL_ID } : null,
     });
 };

@@ -12,13 +12,17 @@ import Page from "../Components/Elements/Page";
 import AttachmentStrip from "../Components/Elements/AttachmentStrip";
 import SaveBar from "../Components/Elements/SaveBar";
 import SelectField from "../Components/Elements/SelectField";
+import SuggestField from "../Components/Elements/SuggestField";
 import Text from "../Components/Elements/Text";
 import TextArea from "../Components/Elements/TextArea";
 import TextField from "../Components/Elements/TextField";
+import ToggleRow from "../Components/Elements/ToggleRow";
+import ServicesCard from "../Components/Maintenance/ServicesCard";
 import { useMaintenanceEditor } from "../Hooks/useMaintenanceEditor";
+import { useSuggestions } from "../Hooks/UseSuggestions";
 import { Today } from "../Lib/Format";
 import { Limits } from "../Lib/Limits";
-import { MAINTENANCE_CATEGORIES } from "../Lib/MaintenanceRules";
+import { CategoryOptions } from "../Lib/MaintenanceRules";
 import { VehicleName } from "../Lib/VehicleRules";
 import NotFoundPage from "./NotFoundPage";
 
@@ -43,12 +47,17 @@ const MaintenancePage = ({ vehicleId, recordId, repairedItemId }: Props) => {
         isNew,
         settings,
         setField,
+        addService,
+        changeService,
+        removeService,
         addAttachments,
         removeAttachment,
         save,
         deleteRecord,
         print,
     } = useMaintenanceEditor(vehicleId, recordId, repairedItemId);
+    const suggestions = useSuggestions();
+    const itemized = form.items.length > 0;
     const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
     const [printing, setPrinting] = useState<boolean>(false);
 
@@ -99,29 +108,40 @@ const MaintenancePage = ({ vehicleId, recordId, repairedItemId }: Props) => {
                         </Text>
                     )}
                     <Card className="gap-3">
-                        <TextField
-                            label="Service"
-                            value={form.title}
-                            onChange={(value) => setField("title", value)}
-                            placeholder="Oil and filter change"
-                            maxLength={Limits.title}
-                            autoFocus={isNew}
-                        />
-                        <SelectField
-                            label="Category"
-                            value={form.category}
-                            options={[
-                                { value: "", label: "None" },
-                                ...MAINTENANCE_CATEGORIES.map((category) => ({
-                                    value: category,
-                                    label: category,
-                                })),
-                                ...(form.category && !MAINTENANCE_CATEGORIES.includes(form.category)
-                                    ? [{ value: form.category, label: form.category }]
-                                    : []),
-                            ]}
-                            onChange={(value) => setField("category", value)}
-                        />
+                        {itemized ? (
+                            <TextField
+                                label="Title (optional)"
+                                value={form.title}
+                                onChange={(value) => setField("title", value)}
+                                maxLength={Limits.title}
+                            />
+                        ) : (
+                            <>
+                                <SuggestField
+                                    label="Service"
+                                    value={form.title}
+                                    onChange={(value) => setField("title", value)}
+                                    onPick={(name) => {
+                                        setField("title", name);
+                                        const used = suggestions.services.find(
+                                            (service) => service.name === name
+                                        );
+                                        if (!form.category && used)
+                                            setField("category", used.category);
+                                    }}
+                                    suggestions={suggestions.services.map((s) => s.name)}
+                                    placeholder="Oil and filter change"
+                                    maxLength={Limits.title}
+                                    autoFocus={isNew}
+                                />
+                                <SelectField
+                                    label="Category"
+                                    value={form.category}
+                                    options={CategoryOptions(form.category)}
+                                    onChange={(value) => setField("category", value)}
+                                />
+                            </>
+                        )}
                         <View className="flex-row gap-3">
                             <DateField
                                 label="Date"
@@ -139,18 +159,21 @@ const MaintenancePage = ({ vehicleId, recordId, repairedItemId }: Props) => {
                             />
                         </View>
                         <View className="flex-row gap-3">
-                            <TextField
-                                label="Cost"
-                                value={form.cost}
-                                onChange={(value) => setField("cost", value)}
-                                inputMode="decimal"
-                                placeholder="0.00"
-                                className="flex-1"
-                            />
-                            <TextField
+                            {!itemized && (
+                                <TextField
+                                    label="Cost"
+                                    value={form.cost}
+                                    onChange={(value) => setField("cost", value)}
+                                    inputMode="decimal"
+                                    placeholder="0.00"
+                                    className="flex-1"
+                                />
+                            )}
+                            <SuggestField
                                 label="Shop"
                                 value={form.shop}
                                 onChange={(value) => setField("shop", value)}
+                                suggestions={suggestions.shops}
                                 placeholder="Did it myself"
                                 maxLength={Limits.shop}
                                 className="flex-1"
@@ -162,8 +185,59 @@ const MaintenancePage = ({ vehicleId, recordId, repairedItemId }: Props) => {
                             onChange={(value) => setField("notes", value)}
                             maxLength={Limits.notes}
                             rows={3}
-                            placeholder="Parts used, oil type, warranty..."
+                            placeholder="Parts used, oil type..."
                         />
+                    </Card>
+
+                    {itemized ? (
+                        <ServicesCard
+                            services={form.items}
+                            suggestions={suggestions.services}
+                            onChange={changeService}
+                            onAdd={addService}
+                            onRemove={removeService}
+                        />
+                    ) : (
+                        <Button
+                            text="Add another service"
+                            icon="fa-solid fa-plus"
+                            onClick={addService}
+                            className="self-start bg-zinc-600 dark:bg-zinc-600"
+                        />
+                    )}
+
+                    <Card className="gap-3">
+                        <ToggleRow
+                            label="Warranty"
+                            value={form.warranty}
+                            onChange={(value) => setField("warranty", value)}
+                        />
+                        {form.warranty && (
+                            <>
+                                <ToggleRow
+                                    label="Has an end date"
+                                    value={form.warrantyByDate}
+                                    onChange={(value) => setField("warrantyByDate", value)}
+                                />
+                                <View className="flex-row gap-3">
+                                    {form.warrantyByDate && (
+                                        <DateField
+                                            label="Ends on"
+                                            value={form.warrantyDate}
+                                            onChange={(value) => setField("warrantyDate", value)}
+                                            className="flex-1"
+                                        />
+                                    )}
+                                    <TextField
+                                        label={`Ends at (${settings.distanceUnit})`}
+                                        value={form.warrantyOdometer}
+                                        onChange={(value) => setField("warrantyOdometer", value)}
+                                        inputMode="numeric"
+                                        className="flex-1"
+                                    />
+                                </View>
+                            </>
+                        )}
                     </Card>
 
                     <Card>

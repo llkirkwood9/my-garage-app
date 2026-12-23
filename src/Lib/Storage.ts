@@ -5,6 +5,7 @@ import { Platform } from "react-native";
 export const StorageKeys = {
     settings: "settings",
     lastBackup: "lastBackup",
+    snoozed: "snoozed",
 };
 
 /**
